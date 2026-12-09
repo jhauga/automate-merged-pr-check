@@ -4,11 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { defaults } from '../lib/config.mjs';
 import { MARKER_FILE, TEST_CONFIG_FILE, codeRoot } from '../lib/paths.mjs';
 import { newTestConfig } from '../lib/test-config.mjs';
+import { installKitDependencies } from './helpers/kit-deps.mjs';
 import {
   KIT_DIR,
+  KIT_FILES,
   KIT_IMPORT,
   RootFolderError,
   TestFolderError,
@@ -124,6 +127,26 @@ test('the kit copy carries the version that wrote it and is refreshed in place',
   writeFileSync(file, 'edited by hand\n');
   installKit(dir);
   assert.ok(readFileSync(file, 'utf8').includes('export async function runCheck'));
+});
+
+test('the kit is two files, each stamped, and a check imports the model chooser through check-kit.mjs', async () => {
+  assert.deepEqual(KIT_FILES, ['check-kit.mjs', 'model-choice.mjs']);
+  const dir = root('kit-files');
+  installKit(dir, { version: '9.9.9-demo' });
+  installKitDependencies(dir);
+  assert.deepEqual(readdirSync(path.join(dir, KIT_DIR)).sort(), ['check-kit.mjs', 'model-choice.mjs']);
+  for (const file of KIT_FILES) {
+    const text = readFileSync(path.join(dir, KIT_DIR, file), 'utf8');
+    assert.ok(text.startsWith('// auto-check 9.9.9-demo check kit.'), file);
+  }
+  assert.ok(readFileSync(path.join(dir, KIT_DIR, 'model-choice.mjs'), 'utf8').includes('export function chooseModel'));
+  const probe = path.join(dir, 'run.mjs');
+  writeFileSync(probe, `import { chooseModel, findModel, scanMenuItems } from '${KIT_IMPORT}';\n`
+    + "export const picked = chooseModel(['Claude Haiku 4.6 0.33x', 'GPT-5 mini 0x'], { byPrice: 'low' }).option.name;\n"
+    + 'export const kinds = [typeof findModel, typeof scanMenuItems];\n');
+  const loaded = await import(pathToFileURL(probe).href);
+  assert.equal(loaded.picked, 'GPT-5 mini');
+  assert.deepEqual(loaded.kinds, ['function', 'function']);
 });
 
 test('the tool ships its skills once, and a test folder gets a copy in its assistant\'s folder', () => {

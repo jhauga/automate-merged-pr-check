@@ -68,9 +68,9 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | --- | --- |
 | `context.md` | The form. The marker file that makes this a test folder. |
 | `test-configuration.md` | Results kept, skipping scheduled runs after a failure, and notifications. |
-| `check.config.json` | The pull request, the classification, the layers, and the comparison. |
+| `check.config.json` | The pull request, the classification, the layers, the comparison, and the models. |
 | `run.mjs` | The check. Plain Node, runnable on its own. |
-| `.auto-check/check-kit.mjs` | The copy of the check kit the check imports. |
+| `.auto-check/check-kit.mjs`, `.auto-check/model-choice.mjs` | The copy of the check kit the check imports, and its model chooser. |
 | `baseline/` | The captures every run is compared with. |
 | `results/<timestamp>/` | One folder per run, with `result.json` and the captures. The newest are kept. |
 | `found-issue/MM-DD-YYYY/` | Failure reports. |
@@ -80,6 +80,20 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | `schedule/` | The wrapper, which runs `auto-check run --scheduled`, and the task definition. |
 | `state.json` | Last run, last pass, open failure, stored conversation. |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills/auto-check-*` | What an assistant reads in this folder. |
+
+## A check's models
+
+`models` in `check.config.json`, read in this order, decides the model a host app check drives the app with:
+
+| Key | Takes |
+| --- | --- |
+| `testDriver` | A model's name as the app shows it, or `Auto`. Wins whenever the app offers it. |
+| `useFallbackModel` | `true` or `false`. Turns on the next two. |
+| `fallbackModel` | Another model's name. |
+| `fallbackMethod` | `version`, `model: <family>-low`, or `model: <family>-high`. |
+| `byPrice` | `low`, `mid`, or `high`. New host app checks start at `low`. |
+
+When nothing fits, the run error lists every model the app offers. `result.json` keeps the list as `testDriver.offered`. [Choosing the model in a host app](features/checks/index.md#choosing-the-model-in-a-host-app) has the details.
 
 ## The form
 

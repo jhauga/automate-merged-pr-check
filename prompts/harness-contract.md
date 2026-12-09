@@ -30,7 +30,17 @@ Keep every key auto-check wrote. Change values that do not fit what you build, a
   - `composite`: `color-sample` and `liveness` for images, and `text` for text and JSON.
 
   A capture with no baseline yet is skipped, and a capture the baseline has but the run did not make fails. A comparison that fails turns a passing run into a failure.
-- `models.testDriver`: the low-cost model that drives the subject when a step needs a model, such as a prompt that opens the subject inside a host app.
+- `models`: the model that drives the subject when a step needs a model, such as a prompt that opens the subject inside a host app. A check that enables the `hostApp` layer sets `testDriver`, `byPrice`, or both. `ctx.chooseModel` reads the keys in this order and takes the first that fits, as `{{toolRoot}}/lib/model-choice.mjs` does:
+
+  | Key | Takes | Read |
+  | --- | --- | --- |
+  | `testDriver` | a model's name as the app shows it, such as `Claude Haiku 4.5`, or `Auto` | first; a price or a badge beside the name, or a group around it, does not matter |
+  | `useFallbackModel` | `true` or `false`; absent is `false` | turns on the next two |
+  | `fallbackModel` | another model's name, like `testDriver` | when the app does not offer `testDriver` |
+  | `fallbackMethod` | `version` (the same family at the nearest newer version, else the nearest older one), or `model: <family>-low` or `model: <family>-high` (that family at its lowest or highest version) | after `fallbackModel` |
+  | `byPrice` | `low`, `mid`, or `high`: by the price the picker shows, or by the family words (such as `mini` or `haiku` for low, `opus` or `pro` for high) when it shows none | when nothing above fits, or alone |
+
+  When nothing fits, the run stops with an error that lists every model the app offers. Keys are camelCase: `by-price` is rejected, with its camelCase spelling in the message.
 
 ### run.mjs
 
@@ -65,6 +75,7 @@ What `ctx` offers:
 | `ctx.assert(name, ok, detail)` | Records one assertion. Name it after the fact it proves. |
 | `ctx.assertNotBlank(name, image)` | Fails when nearly every pixel shares one color, as in a black or empty view. |
 | `ctx.note(text)` | Adds a remark to the result, such as a version or a drift warning. |
+| `ctx.chooseModel(offered)` | Chooses the host app's model from the items `scanMenuItems` read, each with its `path`, by `models`. Returns the option to click (`name`, `label`, `role`, `testId`, `path`), records it as `testDriver` in `result.json`, and notes a fallback. Throws, listing what the app offers, when nothing fits. |
 | `ctx.readState()`, `ctx.writeState(patch)` | Reads and merges into `state.json`. |
 | `ctx.baselinePath(file)` | Path of a file in `baseline/`. |
 | `ctx.source`, `ctx.dir`, `ctx.out`, `ctx.config` | The code under test, the check folder, the output folder, and `check.config.json`. |
@@ -96,7 +107,7 @@ The kit writes `<out>/result.json`:
 }
 ```
 
-`outcome` is `pass`, `fail`, `error`, or `baseline`. auto-check adds the upstream commit, the machine fingerprint, and the comparison when it records a scheduled run.
+`outcome` is `pass`, `fail`, `error`, or `baseline`. auto-check adds the upstream commit, the machine fingerprint, and the comparison when it records a scheduled run. A check that calls `ctx.chooseModel` also has `testDriver`: `wanted`, `used`, `price`, `rule` (the key that chose it), `by`, `match`, and `offered`, every model the app offered, with its `path`. When a fallback chose the model, the run summary says so in one line.
 
 ### Baseline
 

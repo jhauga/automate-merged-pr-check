@@ -27,7 +27,7 @@ This folder is one auto-check test: a scheduled check that keeps proving a merge
 | `check.config.json` | The check's settings: the pull request, the code under test, the layers, and the comparison. |
 | `run.mjs` | The check itself. `node run.mjs --out results/manual` runs it by hand. |
 | `README.md` | What the check proves, and how to read its result. |
-| `.auto-check/check-kit.mjs` | The check kit `run.mjs` imports. auto-check refreshes it on every run; never edit it. |
+| `.auto-check/check-kit.mjs`, `.auto-check/model-choice.mjs` | The check kit `run.mjs` imports, and the model chooser it re-exports. auto-check refreshes both on every run; never edit them. |
 | `baseline/` | The accepted captures every run is compared with. |
 | `results/` | One folder per run, newest last, kept as `test-configuration.md` says. `result.json` holds the outcome. |
 

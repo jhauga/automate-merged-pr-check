@@ -158,6 +158,8 @@ auto-check config set notify.email.enabled true
 
 Secrets stay out of the settings: a setting names an environment variable, and the value comes from the environment or from a `.env` file beside the settings file.
 
+Each check keeps its own settings in `check.config.json` in its test folder. In a desktop host app, `models` there decides which of the app's models drives the check: `testDriver` by name, the fallbacks, then `byPrice` (`low`, `mid`, or `high`). See [Choosing the model in a host app](docs/features/checks/index.md#choosing-the-model-in-a-host-app).
+
 ## What a failure can do
 
 ```text

@@ -74,3 +74,37 @@ Open `check.config.json` and loosen `compare`:
 | A clock or a cursor fails `pixel` | `masks`, or a higher `threshold` |
 | A motion pair fails although the subject moves | A real input between the two frames |
 | A text capture fails on line order | `text`, which compares lines in any order |
+
+## When a host app check cannot find its model
+
+The run stops with an error that lists every model the app offers, and `result.json` keeps the same list:
+
+```sh
+node -e "console.log(require('./results/<timestamp>/result.json').testDriver.offered.map((m) => m.name).join('\n'))"
+```
+
+Then open `check.config.json` and either name one of them, or let the check fall back:
+
+```json
+"models": {
+  "testDriver": "Claude Haiku 4.5",
+  "useFallbackModel": true,
+  "fallbackMethod": "version",
+  "byPrice": "low"
+}
+```
+
+| Setting | When the app does not offer `testDriver` |
+| --- | --- |
+| `"fallbackMethod": "version"` | The same family at the nearest newer version, else the nearest older one. |
+| `"fallbackMethod": "model: opus-low"` | That family at its lowest version. |
+| `"fallbackModel": "Claude Sonnet 4.5"` | That model, tried before `fallbackMethod`. |
+| `"byPrice": "low"` | The cheapest model the app offers. Works alone, too. |
+
+A run that used a fallback passes or fails on the subject, and its summary says which model drove the app:
+
+```text
+  test driver: Claude Haiku 4.6, by models.fallbackMethod "version" (Claude Haiku 4.5 is not offered)
+```
+
+[Choosing the model in a host app](index.md#choosing-the-model-in-a-host-app) has the whole order.

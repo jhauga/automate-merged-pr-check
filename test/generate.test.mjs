@@ -111,6 +111,14 @@ test('a dry run writes the prompt and the planned settings, and starts nothing',
   assert.deepEqual(planned.layers, { page: { enabled: true, driver: 'headless-browser' }, hostApp: { enabled: true, driver: 'pending' } });
   assert.equal(planned.compare.strategy, 'auto');
   assert.equal(planned.models.testDriver, 'haiku');
+  assert.equal(planned.models.byPrice, 'low');
+  assert.ok(prompt.includes('keep `models.byPrice` at `low`, as auto-check planned it, so a renamed model falls back to the cheapest one the app offers.'));
+  assert.ok(prompt.includes('5. Choose the model through the check kit before sending a prompt, never by a label of your own'));
+  assert.ok(prompt.includes('Read each layer with `page.evaluate(scanMenuItems)`, give every item its `path`'));
+  assert.match(prompt, /^\| `ctx\.chooseModel\(offered\)` \|/m);
+  assert.match(prompt, /^ {2}\| `byPrice` \| `low`, `mid`, or `high`/m);
+  assert.ok(prompt.includes(`${codeRoot}/lib/model-choice.mjs`));
+  assert.doesNotMatch(prompt, /Pick the model in the app's model menu/);
 });
 
 test('an install guide takes the install-procedure rung and the sandbox template', async () => {
@@ -126,6 +134,8 @@ test('an install guide takes the install-procedure rung and the sandbox template
   assert.equal(planned.timeoutMinutes, 30);
   assert.equal(planned.compare.strategy, 'text');
   assert.equal(planned.source.sparsePaths, null);
+  assert.equal(planned.layers.hostApp.enabled, false);
+  assert.deepEqual(planned.models, { testDriver: 'haiku' });
 });
 
 test('the form reaches the prompt, the planned settings, and the assistant call', async () => {

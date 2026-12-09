@@ -114,6 +114,99 @@ A desktop app loads its own installed copy of the subject, not the copy in the c
 
 A `hostApp` run needs a signed-in desktop session. Without one, the layer stops with an error, which is reported as an error, not a failure. Two checks that drive the same app are kept apart by a machine-wide lock.
 
+## Choosing the model in a host app
+
+A host app check sends the app a prompt, so it drives the app with one of the app's models. The check reads every model the app's model picker offers, models inside groups such as "More models" included, and the kit chooses one by `models` in `check.config.json`. A label that gains a price or a badge, or a model that moves into a group, does not stop the run.
+
+| Key | Takes | Read |
+| --- | --- | --- |
+| `testDriver` | A model's name as the app shows it, such as `Claude Haiku 4.5`, or `Auto`. | First. |
+| `useFallbackModel` | `true` or `false`. Absent is `false`. | Turns on the next two. |
+| `fallbackModel` | Another model's name, like `testDriver`. | When the app does not offer `testDriver`. |
+| `fallbackMethod` | `version`, `model: <family>-low`, or `model: <family>-high`. | After `fallbackModel`. |
+| `byPrice` | `low`, `mid`, or `high`. | When nothing above fits, or alone. |
+
+The kit takes the first that fits:
+
+1. `testDriver`, whenever the app offers it, whatever the other keys say. It is found by its label, by its name, by its name ignoring case and hyphens, or as the only model holding every word of it, so `Haiku 4.6` finds `Claude Haiku 4.6`.
+2. When `useFallbackModel` is `true`: `fallbackModel`, then `fallbackMethod`.
+3. `byPrice`.
+4. Otherwise the run stops with an error that lists every model the app offers.
+
+A new host app check starts with `"byPrice": "low"`, so a renamed model falls back to the cheapest one the app offers. The fallbacks stay off until you turn them on:
+
+```json
+"models": {
+  "testDriver": "Claude Haiku 4.5",
+  "useFallbackModel": true,
+  "fallbackMethod": "version",
+  "byPrice": "low"
+}
+```
+
+The keys are camelCase. The contract check rejects `by-price` and names its camelCase spelling, and it rejects a host app check that sets neither `testDriver` nor `byPrice`.
+
+### What each setting picks
+
+With an app that offers `Auto`, `GPT-5 mini 0x`, `Claude Haiku 4.6 0.33x`, `Claude Sonnet 4.5 1x`, `Claude Opus 4.1 10x`, and `Claude Opus 4.5 3x`:
+
+| Settings | Picks | By |
+| --- | --- | --- |
+| `testDriver: "Claude Haiku 4.6"` | Claude Haiku 4.6 | `testDriver`, matched with its price stripped |
+| `testDriver: "Haiku 4.6"` | Claude Haiku 4.6 | `testDriver`: the only model holding every word |
+| `testDriver: "Claude Haiku 4.5"`, `useFallbackModel: true`, `fallbackMethod: "version"` | Claude Haiku 4.6 | `fallbackMethod` |
+| `testDriver: "Claude Haiku 4.5"`, `useFallbackModel: true`, `fallbackMethod: "model: opus-low"` | Claude Opus 4.1 | `fallbackMethod`, the lowest Opus version |
+| `testDriver: "Claude Haiku 4.5"`, `useFallbackModel: false`, `fallbackMethod: "version"`, `byPrice: "low"` | GPT-5 mini | `byPrice`, since the fallback is off |
+| `byPrice: "mid"` alone | Claude Sonnet 4.5 | `byPrice`: the levels are 0, 0.33, 1, 3, and 10 |
+| `testDriver: "Claude Haiku 4.5"` alone | a run error | nothing fits |
+
+The run error is one paragraph:
+
+```text
+The app does not offer the model this check drives it with: Claude Haiku 4.5 (models.testDriver). models.useFallbackModel is off and models.byPrice is not set. The app offers: Auto; GPT-5 mini (0x); Claude Haiku 4.6 (0.33x); Claude Sonnet 4.5 (1x); Claude Opus 4.1 (10x); Claude Opus 4.5 (3x). Set models.testDriver to one of these, or set models.byPrice to low, mid, or high.
+```
+
+Each fallback that found nothing says so in that paragraph, such as `models.fallbackMethod "version" found no other Claude Haiku version`. A wrong value in a key the run reached is an error too; in a key it never reached, it is a note in `result.json`.
+
+### Fallbacks, prices, and family words
+
+- `version` takes the same family as `testDriver` at the nearest newer version first (4.5, then 4.6, then 4.7), then the nearest older one.
+- `model: <family>-low` and `model: <family>-high` take any model of that family at its lowest or highest version. Here `low` and `high` are versions, not prices. Case and spaces do not matter: `model: Opus - High` works.
+- `byPrice` ranks by the price the picker shows beside a model: a multiplier such as `0x`, `0.33x`, or `1x`, with `Free` or `Included` counted as 0. A discount such as `50% off` is a badge, not a price.
+- When the picker shows no price, the family words in each name give three levels: `low` for `haiku`, `mini`, `nano`, `flash`, `lite`, `light`, `fast`, `small`, `micro`, or `tiny`; `high` for `opus`, `pro`, `ultra`, `max`, or `large`, which wins over a low word; `mid` for the rest.
+- `low` is the lowest level the app offers and `high` the highest. `mid` is the middle of the distinct levels; with an even count, the lower of the two middle ones. Within a level, the first model in the app's own order wins.
+- `Auto` and disabled models are never ranked. `testDriver` can still name `Auto`.
+
+### What a run records
+
+`result.json` holds which model drove the app and why:
+
+```json
+"testDriver": {
+  "wanted": "Claude Haiku 4.5",
+  "used": "Claude Haiku 4.6",
+  "price": 0.33,
+  "rule": "fallbackMethod",
+  "by": "models.fallbackMethod \"version\"",
+  "match": "missing",
+  "offered": [
+    { "name": "Claude Haiku 4.6", "label": "Claude Haiku 4.6 0.33x", "price": 0.33, "checked": false, "disabled": false, "path": ["Model"] }
+  ]
+}
+```
+
+`rule` is the key that chose the model: `testDriver`, `fallbackModel`, `fallbackMethod`, or `byPrice`. When a fallback chose it, a note says so in a sentence, and the run summary, which `logs/schedule.log` keeps, prints one line:
+
+```text
+  test driver: Claude Haiku 4.6, by models.fallbackMethod "version" (Claude Haiku 4.5 is not offered)
+```
+
+A run driven by a fallback model passes or fails on the subject, not on the model, and sends no notification of its own.
+
+### What the app offers
+
+Open the newest run's `results/<timestamp>/result.json` and read `testDriver.offered`: every model the app offered, with its name, its label, its price, whether it was the checked one, and the groups above it (`path`). Copy a `name` into `models.testDriver`. A run that stopped because nothing fit keeps the same list, with `used` set to `null`.
+
 ## The kit
 
-Each test folder holds `.auto-check/check-kit.mjs`, a copy of the helpers checks are written against: capture and compare helpers, the assertion recorder, the result writer, and the simulated-failure switch. The copy is stamped with the version that wrote it and refreshed by every generate and every run, so `node run.mjs` keeps working after `npm install` in the test folder, and no absolute path is written into any file.
+Each test folder holds `.auto-check/check-kit.mjs` and `.auto-check/model-choice.mjs`, copies of the helpers checks are written against: capture and compare helpers, the assertion recorder, the result writer, the simulated-failure switch, and the model picker reader and chooser. Each copy is stamped with the version that wrote it and refreshed by every generate and every run, so `node run.mjs` keeps working after `npm install` in the test folder, and no absolute path is written into any file.

@@ -55,7 +55,7 @@ auto-check has written four files in the check folder: `check.config.json` with 
 2. Pick the rung of the capability ladder below. {{rung}}
 3. Write `README.md` before any code. Cover what the check proves, the rung you took and why, how to run `run.mjs` by hand, what the baseline should show, and every step a person must do by hand.
 4. Write `run.mjs`. Import the check kit exactly as `{{kitImport}}`.
-5. Update `check.config.json` as the contract below describes. Set `models.testDriver` to the low-cost model that drives the subject when a step needs a model. The configured choice is `{{testDriver}}`. Inside a host app, pick the app's own lowest-cost choice instead and record that.
+5. Update `check.config.json` as the contract below describes. Set `models.testDriver` to the model that drives the subject when a step needs a model. The configured choice is `{{testDriver}}`. Inside a host app, use the app's own lowest-cost choice as its menu names it, and keep `models.byPrice` at `low`, as auto-check planned it, so a renamed model falls back to the cheapest one the app offers.
 6. List the check's own dependencies in `package.json`. For a browser, use `playwright-core` with an exact version, such as `1.62.1`, and an installed browser. Never download one.
 7. In the check folder, run `npm install`, then `node run.mjs --out "{{tryDir}}"`. Fix the check until it exits 0 against the code under test.
 8. Run `node run.mjs --out "{{tryDir}}-simulated" --simulate-fail black` and confirm that it exits 1. Exit 0 means an assertion does not look at what was captured. Exit 2 means the check throws on empty data. Fix either one.

@@ -4,6 +4,37 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.1.1] - 2026-12-09
+
+### Added
+
+- The check kit chooses the model a host app check drives: `scanMenuItems`
+  reads every model the app's picker offers, models in nested groups and their
+  prices included, and `ctx.chooseModel` picks one.
+- `models.byPrice` (`low`, `mid`, `high`) in `check.config.json`, used alone or
+  when the app does not offer `models.testDriver`. New host app checks start
+  with `low`.
+- `models.useFallbackModel`, with `models.fallbackModel` and
+  `models.fallbackMethod` (`version`, or `model: <family>-low` or `-high`),
+  tried before `models.byPrice`.
+- A run records which model drove the app and why in `result.json`, and its
+  summary says so when a fallback chose it.
+
+### Changed
+
+- The check contract validates `models` and names a kebab-case key by its
+  camelCase spelling.
+- The capability ladder and the write-check skill have checks choose through
+  the kit instead of matching a label of their own.
+- The check kit is two files in `.auto-check/`.
+
+### Fixed
+
+- A host app check stopped with an error when the app's model menu changed: a
+  label that gained a price or a badge, a model moved into a group, or another
+  way of marking the checked model. Choosing through the kit finds the model,
+  and when nothing fits, the error lists what the app offers.
+
 ## [1.0.0-alpha.0.1.0] - 2026-10-19
 
 ### Added

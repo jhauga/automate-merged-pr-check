@@ -60,7 +60,7 @@ Three roles take a model each:
 | `analyze` | `models.<assistant>.analyze` | `opus`, `auto`, empty |
 | `testDriver` | `models.<assistant>.testDriver` | `haiku`, `auto`, empty |
 
-`testDriver` is the low-cost model a check uses while it runs, such as to ask a desktop app to open the subject. Keep it cheap: it runs every night.
+`testDriver` is the low-cost model for the steps of a check that need one, and auto-check writes it into each new check as `models.testDriver`. Keep it cheap: it runs every night. Inside a desktop host app, the check's own `models` in `check.config.json` decide which of the app's models drives it, by the names the app shows: see [Choosing the model in a host app](../checks/index.md#choosing-the-model-in-a-host-app).
 
 ## Thinking effort
 

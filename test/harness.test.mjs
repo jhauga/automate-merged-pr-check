@@ -229,3 +229,60 @@ test('npm starts without a shell when its script can be found', () => {
     assert.ok(existsSync(launcher.args[0]));
   }
 });
+
+test('the contract checks models, and a hostApp check must set testDriver or byPrice', () => {
+  assert.equal(planned.layers.hostApp.enabled, false);
+  assert.equal(planned.models.byPrice, undefined);
+  const hostApp = (config) => {
+    config.layers.hostApp = { enabled: true, driver: 'cdp' };
+  };
+  const hostOnly = 'layers.hostApp is enabled, so models must set testDriver, the model the app shows by that name, or byPrice (low, mid, or high), or both.';
+
+  const kebab = sampleFolder('models-kebab');
+  editConfig(kebab, (config) => {
+    hostApp(config);
+    config.models = { testDriver: 'Claude Haiku 4.5', 'by-price': 'low', useFallbackModel: true };
+  });
+  const problems = validateCheck(kebab, { planned });
+  assert.ok(problems.includes('models.by-price is not a setting; write it as models.byPrice.'), problems.join('\n'));
+  assert.ok(problems.includes('models.useFallbackModel is true, but neither models.fallbackModel nor models.fallbackMethod is set.'));
+
+  const values = sampleFolder('models-values');
+  editConfig(values, (config) => {
+    hostApp(config);
+    config.models = { testDriver: 'Auto', useFallbackModel: 'yes', fallbackMethod: 'version', byPrice: 'cheap' };
+  });
+  assert.deepEqual(validateCheck(values, { planned }), [
+    'models.useFallbackModel takes true or false; got "yes".',
+    'models.fallbackMethod "version" needs a models.testDriver with a version number, such as "Claude Haiku 4.5"; got "Auto".',
+    'models.byPrice takes "low", "mid", or "high"; got "cheap".',
+  ]);
+
+  const neither = sampleFolder('models-neither');
+  editConfig(neither, (config) => {
+    hostApp(config);
+    config.models = { testDriver: null };
+  });
+  assert.deepEqual(validateCheck(neither, { planned }), [hostOnly]);
+
+  const byPriceAlone = sampleFolder('models-by-price');
+  editConfig(byPriceAlone, (config) => {
+    hostApp(config);
+    config.models = { byPrice: 'mid' };
+  });
+  assert.deepEqual(validateCheck(byPriceAlone, { planned }), []);
+
+  const live = sampleFolder('models-live');
+  editConfig(live, (config) => {
+    hostApp(config);
+    config.models = { testDriver: 'Claude Haiku 4.5', useFallbackModel: true, fallbackMethod: 'version', byPrice: 'low' };
+  });
+  assert.deepEqual(validateCheck(live, { planned }), []);
+
+  const pageOnly = sampleFolder('models-page-only');
+  editConfig(pageOnly, (config) => {
+    config.layers.hostApp = { enabled: false, driver: 'pending' };
+    config.models = { testDriver: null };
+  });
+  assert.deepEqual(validateCheck(pageOnly, { planned }), []);
+});

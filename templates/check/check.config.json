@@ -73,7 +73,8 @@
   },
   "context": null,
   "models": {
-    "testDriver": "haiku"
+    "testDriver": "haiku",
+    "byPrice": "low"
   },
   "schedule": "inherit",
   "notify": "inherit"

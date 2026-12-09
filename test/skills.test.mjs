@@ -30,3 +30,9 @@ test('every skill has front matter whose name matches its folder', () => {
     assert.ok(text.length > 400, `${name}: SKILL.md is too short to be useful`);
   }
 });
+
+test('the write-check skill has a host app check choose its model through the kit', () => {
+  const text = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
+  assert.match(text, /^- `lib\/model-choice\.mjs`: /m);
+  assert.ok(text.includes('In a host app, choose the model with `ctx.chooseModel` over the items `scanMenuItems` reads; never match a model by an exact label.'));
+});

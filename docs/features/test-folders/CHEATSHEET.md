@@ -29,9 +29,9 @@ nav_order: 2
 | `context.md` | `--name`, or the first step of a generate | The form, and the marker that makes this a test folder. |
 | `test-configuration.md` | the same, or a bare `auto-check` when it is missing | Results kept, skipping scheduled runs after a failure, notifications. |
 | `.gitignore` | the same | Results, logs, clones, `.env`, and node_modules. |
-| `check.config.json` | the generate | Pull request, classification, layers, comparison, assistant. |
+| `check.config.json` | the generate | Pull request, classification, layers, comparison, assistant, models. |
 | `run.mjs`, `package.json` | the assistant | The check and its dependencies. |
-| `.auto-check/check-kit.mjs` | every generate and run | The kit the check imports, version stamped. |
+| `.auto-check/check-kit.mjs`, `.auto-check/model-choice.mjs` | every generate and run | The kit the check imports, and its model chooser, version stamped. |
 | `AGENTS.md`, `CLAUDE.md` | the generate, and a bare `auto-check` | What an assistant reads in this folder. |
 | `.claude/skills/auto-check-*` | the generate, and a bare `auto-check` | The tool's skills, in the named assistant's folder. |
 | `baseline/` | the baseline run | What every run is compared with. |

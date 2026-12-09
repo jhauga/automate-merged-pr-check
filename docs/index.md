@@ -31,7 +31,7 @@ You contributed something, it was merged, and the repository moved on. Six month
   automate-pr-demo-app/            one test folder per pull request
     context.md                     the form: what to watch, and what to do when it breaks
     test-configuration.md          results kept, skip after a failure, notifications
-    check.config.json              what the assistant decided about the check
+    check.config.json              what the assistant decided about the check, the models included
     run.mjs                        the check itself
     baseline/                      the captures a passing run is compared with
     results/<timestamp>/           one folder per run, the newest kept
@@ -103,7 +103,7 @@ Secrets never go in the settings file: a setting names an environment variable, 
 | [The context.md form](features/context-form/index.md) | Every field, every flag, and how the form is validated. |
 | [test-configuration.md](features/test-configuration/index.md) | Results kept, skipping scheduled runs after a failure, and each test's notifications. |
 | [Configuration](features/configuration/index.md) | Per-user settings, the schema, and secrets. |
-| [Checks](features/checks/index.md) | Check kinds, the capability ladder, the contract, baselines, and motion pairs. |
+| [Checks](features/checks/index.md) | Check kinds, the capability ladder, the contract, baselines, motion pairs, and the model a host app check drives. |
 | [Running and scheduling](features/running-and-scheduling/index.md) | What a run does, and the schedule on each platform. |
 | [The failure pipeline](features/failure-pipeline/index.md) | Reports, proposed solutions, fix branches, and pull requests. |
 | [Notifications](features/notifications/index.md) | Email, text messages, and webhooks. |

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { BASELINE_MANIFEST, BLANK_SHARE, CHECK_EXIT, blackImage, imageStats, isBlank, readImage, runCheck, writeImage } from '../lib/check-kit.mjs';
+import { BASELINE_MANIFEST, BLANK_SHARE, CHECK_EXIT, ModelChoiceError, blackImage, chooseModel, imageStats, isBlank, readImage, runCheck, scanMenuItems, writeImage } from '../lib/check-kit.mjs';
 
 let base;
 
@@ -31,9 +31,9 @@ function textured(width = 40, height = 30) {
   return { width, height, data };
 }
 
-function makeCheck(layers = { page: { enabled: true }, hostApp: { enabled: false } }) {
+function makeCheck(layers = { page: { enabled: true }, hostApp: { enabled: false } }, extra = {}) {
   const dir = mkdtempSync(path.join(base, 'check-'));
-  writeFileSync(path.join(dir, 'check.config.json'), JSON.stringify({ source: { clonePath: 'repo' }, layers }));
+  writeFileSync(path.join(dir, 'check.config.json'), JSON.stringify({ source: { clonePath: 'repo' }, layers, ...extra }));
   return dir;
 }
 
@@ -254,4 +254,84 @@ test('state merges across writes, and --source points the check at other code', 
   });
   assert.equal(code, CHECK_EXIT.PASS);
   assert.ok(existsSync(path.join(dir, 'state.json')));
+});
+
+const HOST_ONLY = { page: { enabled: false }, hostApp: { enabled: true } };
+const OFFERED = [
+  { role: 'menuitemradio', label: 'Claude Haiku 4.6, Preview', text: 'Claude Haiku 4.6', checked: true, path: ['Model', 'More models'] },
+  { role: 'menuitemradio', label: 'Claude Sonnet 4.5', text: 'Claude Sonnet 4.5', path: ['Model'] },
+  { role: 'menuitem', label: null, text: 'More models', submenu: true, path: ['Model'] },
+];
+
+test('the kit re-exports the model chooser', () => {
+  assert.equal(typeof chooseModel, 'function');
+  assert.equal(typeof scanMenuItems, 'function');
+  assert.equal(typeof ModelChoiceError, 'function');
+});
+
+test('ctx.chooseModel records the model that drove the app and notes a fallback once', async () => {
+  const dir = makeCheck(HOST_ONLY, { models: { testDriver: 'Claude Haiku 4.5', useFallbackModel: true, fallbackMethod: 'version', byPrice: 'low' } });
+  const { code, result } = await run(dir, [], async (ctx) => {
+    await ctx.layer('hostApp', async () => {
+      const option = ctx.chooseModel(OFFERED);
+      ctx.assert('the fallback was chosen', option.name === 'Claude Haiku 4.6', option.name);
+      assert.deepEqual(option.path, ['Model', 'More models']);
+      ctx.chooseModel(OFFERED);
+    });
+  });
+  assert.equal(code, CHECK_EXIT.PASS);
+  assert.deepEqual(result.testDriver, {
+    wanted: 'Claude Haiku 4.5',
+    used: 'Claude Haiku 4.6',
+    price: null,
+    rule: 'fallbackMethod',
+    by: 'models.fallbackMethod "version"',
+    match: 'missing',
+    offered: [
+      { name: 'Claude Haiku 4.6', label: 'Claude Haiku 4.6, Preview', price: null, checked: true, disabled: false, path: ['Model', 'More models'] },
+      { name: 'Claude Sonnet 4.5', label: 'Claude Sonnet 4.5', price: null, checked: false, disabled: false, path: ['Model'] },
+    ],
+  });
+  assert.deepEqual(result.notes, [{
+    text: 'models.testDriver Claude Haiku 4.5 is not offered by the app, so the run drove it with Claude Haiku 4.6, found by models.fallbackMethod "version".',
+    layer: 'hostApp',
+  }]);
+});
+
+test('ctx.chooseModel adds nothing when the app offers models.testDriver, beyond a note for a setting it never read', async () => {
+  const dir = makeCheck(HOST_ONLY, { models: { testDriver: 'Claude Sonnet 4.5' } });
+  const { result } = await run(dir, [], async (ctx) => {
+    await ctx.layer('hostApp', async () => {
+      ctx.assert('chosen', ctx.chooseModel(OFFERED).name === 'Claude Sonnet 4.5');
+    });
+  });
+  assert.equal(result.outcome, 'pass');
+  assert.equal(result.testDriver.rule, 'testDriver');
+  assert.equal(result.testDriver.used, 'Claude Sonnet 4.5');
+  assert.deepEqual(result.notes, []);
+
+  const noted = makeCheck(HOST_ONLY, { models: { testDriver: 'Claude Sonnet 4.5', 'by-price': 'low' } });
+  const second = await run(noted, [], async (ctx) => {
+    await ctx.layer('hostApp', async () => {
+      ctx.assert('chosen', ctx.chooseModel(OFFERED).name === 'Claude Sonnet 4.5');
+    });
+  });
+  assert.deepEqual(second.result.notes.map((note) => note.text), ['models.by-price is not a setting; write it as models.byPrice.']);
+});
+
+test('when nothing fits, the layer stops with an error that lists what the app offers, and the record keeps the list', async () => {
+  const dir = makeCheck(HOST_ONLY, { models: { testDriver: 'Claude Opus 4.5' } });
+  const { code, result } = await run(dir, [], async (ctx) => {
+    await ctx.layer('hostApp', async () => {
+      ctx.chooseModel(OFFERED);
+      ctx.assert('never reached', true);
+    });
+  });
+  assert.equal(code, CHECK_EXIT.ERROR);
+  assert.equal(result.outcome, 'error');
+  assert.match(result.error, /hostApp: ModelChoiceError: The app does not offer the model this check drives it with: Claude Opus 4\.5 \(models\.testDriver\)\./);
+  assert.match(result.error, /The app offers: Claude Haiku 4\.6 \(Preview\); Claude Sonnet 4\.5\./);
+  assert.equal(result.testDriver.used, null);
+  assert.equal(result.testDriver.wanted, 'Claude Opus 4.5');
+  assert.deepEqual(result.testDriver.offered.map((option) => option.name), ['Claude Haiku 4.6', 'Claude Sonnet 4.5']);
 });

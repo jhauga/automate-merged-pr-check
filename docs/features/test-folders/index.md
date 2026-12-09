@@ -86,6 +86,7 @@ automate-pr-demo-app/
   run.mjs                        the check
   package.json                   the check's own dependencies
   .auto-check/check-kit.mjs      the kit the check imports, stamped with the version
+  .auto-check/model-choice.mjs   the kit's model chooser, stamped the same way
   AGENTS.md, CLAUDE.md           what an assistant reads here
   .claude/skills/auto-check-*    the tool's own skills, copied in for the named assistant
   baseline/                      the captures runs are compared with

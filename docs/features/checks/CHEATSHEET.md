@@ -52,6 +52,29 @@ nav_order: 2
 | `motion` | Pairs of capture names that must differ from each other. |
 | `minRunSeconds` | How long the subject must be observed before it is judged. |
 
+## models block
+
+A host app check chooses the app's model with these, in this order:
+
+| Key | Takes | Read |
+| --- | --- | --- |
+| `testDriver` | A model's name as the app shows it, or `Auto`. | First, whenever the app offers it. |
+| `useFallbackModel` | `true` or `false`; absent is `false`. | Turns on the next two. |
+| `fallbackModel` | Another model's name. | When `testDriver` is not offered. |
+| `fallbackMethod` | `version`, `model: <family>-low`, `model: <family>-high`. | After `fallbackModel`. |
+| `byPrice` | `low`, `mid`, `high`. New host app checks start at `low`. | When nothing above fits, or alone. |
+
+| Term | Means |
+| --- | --- |
+| `version` | Same family, nearest newer version, else nearest older. |
+| `model: <family>-low` | That family at its lowest version (a version, not a price). |
+| A price | A multiplier beside the name, such as `0.33x`. `Free` or `Included` is 0. |
+| No price shown | Family words: `haiku`, `mini`, `flash`, ... are low; `opus`, `pro`, `ultra`, ... are high; the rest mid. |
+| Never ranked | `Auto` and disabled models. |
+| Nothing fits | The run error lists every model the app offers. |
+| `result.json` `testDriver` | `wanted`, `used`, `price`, `rule`, `by`, `match`, `offered`. |
+| Summary line | `test driver: <used>, by <setting> (<why>)`, only when a fallback chose the model. |
+
 ## Motion pairs
 
 | Where | Rule |
@@ -64,9 +87,9 @@ nav_order: 2
 | File | Holds |
 | --- | --- |
 | `run.mjs` | The check. |
-| `check.config.json` | Pull request, classification, source, layers, compare, assistant, schedule, notify. |
+| `check.config.json` | Pull request, classification, source, layers, compare, assistant, models, schedule, notify. |
 | `README.md` | What the check does, and which rung it took. |
-| `.auto-check/check-kit.mjs` | The helpers the check imports, version stamped. |
+| `.auto-check/check-kit.mjs`, `.auto-check/model-choice.mjs` | The helpers the check imports, and the model chooser, version stamped. |
 | `baseline/` | The captures runs are compared with. |
 | `results/<timestamp>/result.json` | Assertions, comparisons, outcome, fingerprint. |
 

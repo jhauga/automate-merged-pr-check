@@ -567,3 +567,29 @@ test('the machine-wide lock waits for a live holder, takes over a dead one, and 
     rmSync(file, { force: true });
   }
 });
+
+test('the run summary names the test driver in one line only when a fallback chose it', () => {
+  const offered = [{ name: 'Claude Haiku 4.6', label: 'Claude Haiku 4.6', price: null, checked: false, disabled: false, path: [] }];
+  const summary = (testDriver) => formatRun({
+    slug: 'automate-pr-sample-canvas',
+    outcome: 'pass',
+    resultFile: path.join(base, 'result.json'),
+    record: { notes: [], ...(testDriver ? { testDriver } : {}) },
+  }, { cwd: base });
+  const line = /^ {2}test driver: /m;
+  assert.match(
+    summary({ wanted: 'Claude Haiku 4.5', used: 'Claude Haiku 4.6', price: null, rule: 'fallbackMethod', by: 'models.fallbackMethod "version"', match: 'missing', offered }),
+    /^ {2}test driver: Claude Haiku 4\.6, by models\.fallbackMethod "version" \(Claude Haiku 4\.5 is not offered\)$/m,
+  );
+  assert.match(
+    summary({ wanted: null, used: 'Claude Haiku 4.6', price: null, rule: 'byPrice', by: 'models.byPrice "low"', match: 'unset', offered }),
+    /^ {2}test driver: Claude Haiku 4\.6, by models\.byPrice "low" \(models\.testDriver is not set\)$/m,
+  );
+  assert.match(
+    summary({ wanted: 'Haiku', used: 'Claude Haiku 4.6', price: null, rule: 'byPrice', by: 'models.byPrice "low"', match: 'ambiguous', offered }),
+    /^ {2}test driver: Claude Haiku 4\.6, by models\.byPrice "low" \(Haiku matches more than one model\)$/m,
+  );
+  assert.doesNotMatch(summary({ wanted: 'Claude Haiku 4.6', used: 'Claude Haiku 4.6', price: null, rule: 'testDriver', by: 'models.testDriver', match: 'found', offered }), line);
+  assert.doesNotMatch(summary({ wanted: 'Claude Opus 4.5', used: null, price: null, rule: null, by: null, offered }), line);
+  assert.doesNotMatch(summary(null), line);
+});
