@@ -103,6 +103,115 @@ auto-check resolve --pr --push
 auto-check resolve --pr --dry-run
 ```
 
+## When the cause is auto-check itself
+
+Some failures belong to neither the check nor the code under test. A check follows what auto-check taught it, through the check kit, the runner, the prompts, the templates, and the skills, so when that teaching is wrong, every check built on it fails the same way. With `toolIssues.report` on, a scheduled run that fails asks the test's own assistant where the fix belongs, and reports auto-check's share as an issue on auto-check's own repository.
+
+```sh
+auto-check config set toolIssues.report true
+```
+
+The switch is per user, so it covers every test folder on the machine. Issues go to the repository in auto-check's own `package.json` (`https://github.com/jhauga/automate-merged-pr-check/issues` for this one), or to the one `toolIssues.repository` names, such as `acme/demo-tool` for a fork. See [Configuration](../configuration/index.md).
+
+### What is asked
+
+The step runs after the notification, and only for a run that:
+
+- was started by the schedule (`auto-check run --scheduled`), not by hand;
+- is real, not made with `--simulate-fail`;
+- ended `fail` or `error`;
+- is not a repeat of the open failure;
+- finds `toolIssues.report` true.
+
+When the test's newest tool issue is still open and the same checks failed again, nothing is asked: `Tool issue: still #12`. So one cause gets one report, not a comment every night.
+
+The assistant reads the run's `result.json`, the end of its `run.log`, and its captures; what changed since the last pass; the check's code and auto-check's own source; auto-check's version and the check kit's; the newest outcome and error of every other test folder under the root; and the open tool issues. It changes none of them, and answers with one owner:
+
+| Owner | The fix belongs in |
+| --- | --- |
+| `auto-check` | auto-check: a change there would stop this failure in every check that uses what failed, such as the kit, the runner, or a prompt or template that checks follow. This wins even when the test folder also needs a change. |
+| `check` | The test folder's own code or settings, alone. |
+| `subject` | The code under test. |
+| `machine` | This machine or the host app, with nothing for auto-check to do. |
+| `unknown` | Nobody can tell from the evidence. |
+
+`auto-check` is the answer only when the failure would have happened with the code under test unchanged, as when other checks that share auto-check's kit, runner, or prompts fail the same way at the same step. When an upstream commit in the watched paths changed what the check observes, the check did its job, and the owner is `subject`, even when the assertion could have been looser.
+
+For a `fail` placed in auto-check, Resolve Issue does not ask for a plan, since the fix is not in the code under test:
+
+```text
+Proposed solution: not asked, the cause is in auto-check (#12)
+```
+
+Any other owner leaves Resolve Issue as it was.
+
+### One issue per cause
+
+The assistant sees the open tool issues: those that carry the label, opened by the account `gh` is signed in as. Nobody else's issue text reaches it. When one has the same cause, the assistant answers with its number, and auto-check comments on that issue instead of opening another. So when two tests fail the same night for the same reason, the first opens #12 and the second comments on #12.
+
+### What goes out
+
+Only public text. The assistant writes the title, what happened, where in auto-check it fails, and how to see it. auto-check adds an Environment section from facts (its version and the kit's, the platform, Node.js, the assistant and model, the host app and its version, the check's kind) and a hidden marker line that holds a signature of what failed.
+
+Before anything is sent, the title, the body, or the comment gets the checks every outbound text gets (see [Safety](../safety/index.md#text-that-leaves-your-machine)), and is also refused when it holds:
+
+- a GitHub link, or an `owner/repo#<n>` reference, outside auto-check's repository;
+- an `@` mention outside code;
+- the repository under test, named in any form.
+
+So a tool issue never links to, or notifies, anyone else's repository or account. A bare `#12` means an issue of auto-check's own repository, and passes. A repository without the label gets it first, described as "Reported by auto-check from a scheduled check".
+
+### The lines
+
+The step prints one line, in the run summary, in `logs/schedule.log`, and in `result.json` under `followUp`:
+
+| Line | Means |
+| --- | --- |
+| `Tool issue: opened #12 <url>` | A new issue. |
+| `Tool issue: commented on #12 <url>` | The same cause as an open issue. |
+| `Tool issue: still #12` | Nothing asked: the open issue covers the same failure. |
+| `Tool issue: none, the cause is in the subject (tool-issue/MM-DD-YYYY/tool-issue.md)` | Another owner. Nothing is sent, and the answer is kept. |
+| `Tool issue: not sent: <problem>` | The text checks or `gh` stopped it. The files stay, for `auto-check resolve --tool-issue` to send later. |
+| `Tool issue: not decided: <reason>` | No answer in the right shape, the open issues could not be read, or the time ran out. |
+
+Nothing in the step changes the run's outcome or its exit code. The assistant has 30 minutes, its repair round included.
+
+### By hand
+
+A run you start yourself never reports on its own. Ask with `resolve --tool-issue`:
+
+```sh
+auto-check resolve --tool-issue                                # the newest run that did not pass
+auto-check resolve --tool-issue --result 2026-12-09T03-30-02   # a run of your choice
+auto-check resolve --tool-issue --dry-run                      # write the prompt only
+```
+
+With `toolIssues.report` false, it writes the answer and prints the `gh` commands it would run, sending nothing:
+
+```text
+Not sent: toolIssues.report is false.
+It would run:
+  gh label create auto-check-report --repo acme/demo-tool ...  (only when acme/demo-tool lacks the label)
+  gh issue create --repo acme/demo-tool --label auto-check-report --title ... --body-file ...
+```
+
+`auto-check tool-issues` lists what this machine reported, from the records of every test folder under the root:
+
+```text
+Issue  State  Action     Test folder                 Date        Title
+#12    open   opened     automate-pr-sample-canvas   2026-12-09  The capability ladder teaches an exact model label
+```
+
+| Option | What it does |
+| --- | --- |
+| `<number>` | Only that issue. |
+| `--open` | Only the issues still open, after one GitHub call. |
+| `--json` | The records as JSON. |
+| `--lines` | `<number> <test folder path>`, one line per issue and test folder, oldest issue first, for scripts. |
+| `--root <folder>` | Read another root. |
+
+The record is the test folder's own: `state.json` keeps the newest 20 under `toolIssues`, and `tool-issue/MM-DD-YYYY/` keeps the prompt, the answer, and the text that was sent.
+
 ## Doing it by hand
 
 Every step is available on its own, whatever the flags say, so you can run the chain once without turning it on for every night:
@@ -112,9 +221,10 @@ auto-check resolve --propose          # ask for the plan
 auto-check resolve --issue            # apply it on a branch
 auto-check resolve --issue --push     # and push the branch
 auto-check resolve --pr               # open the pull request, or write the text
+auto-check resolve --tool-issue       # ask whether the cause is in auto-check
 ```
 
-Each one works on the open failure of that test folder, which `auto-check` lists as `Open failure`.
+Each one works on the open failure of that test folder, which `auto-check` lists as `Open failure`. `--tool-issue` works on the newest run that did not pass, or the one `--result` names.
 
 ## What the folders look like
 
@@ -133,6 +243,11 @@ automate-pr-demo-app/
         pull-request.prompt.md
         pr-title.txt, pr-body.md
         pull-request.md, patch.diff
+  tool-issue/
+    02-03-2026/
+      tool-issue.prompt.md
+      tool-issue.md
+      issue-title.txt, issue-body.md   or issue-comment.md
 ```
 
 These folders hold local paths, so a test folder's `.gitignore` keeps them out of version control.

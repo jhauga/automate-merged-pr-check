@@ -57,6 +57,26 @@ A file that does not fit the schema is reported by `auto-check doctor`, with the
 | `schedule` | When checks run on each platform. See [Running and scheduling](../running-and-scheduling/index.md). |
 | `results.keep` | How many run folders a test keeps when its `test-configuration.md` does not say, 14 by default. Baseline, simulated, and generate-try folders are never counted or deleted. |
 | `repos` | The clone used when a form names none, the remote names, and the prefix of fix branches. See [The failure pipeline](../failure-pipeline/index.md). |
+| `toolIssues` | Whether a scheduled check that fails because of auto-check itself reports it on auto-check's repository, which repository, and which label. See below. |
+
+## Tool issues
+
+`toolIssues` decides whether a failure whose cause is in auto-check itself, rather than in a check or the code it tests, is reported as an issue on auto-check's repository. It is a per-user setting, not a field of the form, because such an issue is about auto-check and not about one test: one switch covers every test folder on the machine.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `toolIssues.report` | `false` | A scheduled check that fails or ends in an error because of auto-check opens an issue on auto-check's repository, or comments on the open one with the same cause. |
+| `toolIssues.repository` | `null` | Where tool issues go, as `owner/repo`. `null` means auto-check's own repository, from `bugs.url`, then `repository.url`, in its `package.json`. A fork can name its own, such as `acme/demo-tool`. |
+| `toolIssues.label` | `auto-check-report` | The label every tool issue carries, made on first use. From 1 to 50 characters. |
+
+```sh
+auto-check config set toolIssues.report true
+auto-check config set toolIssues.repository acme/demo-tool
+auto-check config set toolIssues.repository null    # back to auto-check's own repository
+auto-check config set toolIssues.report false
+```
+
+`toolIssues.repository` takes `owner/repo` only, never a URL. `auto-check doctor` shows the switch as `off`, or as `on: <owner/repo>, label <label>`, and fails that row when `gh` is missing or not signed in. [The failure pipeline](../failure-pipeline/index.md#when-the-cause-is-auto-check-itself) says what is asked, and what goes out.
 
 ## Settings, form, and command line
 
@@ -94,4 +114,4 @@ AUTO_CHECK_WEBHOOK_SECRET=webhook-secret-here
 auto-check doctor
 ```
 
-It reports Node.js, git, `gh` and its sign-in, every assistant command it can find and whether it is signed in, the browser, the settings file and anything in it that does not fit the schema, the root folder, the environment variables the settings name, and the tool's own skills. It is the first thing to run when something behaves oddly, and the first thing to paste into an issue.
+It reports Node.js, git, `gh` and its sign-in, every assistant command it can find and whether it is signed in, the browser, the settings file and anything in it that does not fit the schema, the root folder, whether tool issues are on, the environment variables the settings name, and the tool's own skills. It is the first thing to run when something behaves oddly, and the first thing to paste into an issue.

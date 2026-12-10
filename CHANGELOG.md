@@ -4,6 +4,43 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.2.0] - 2026-12-09
+
+### Added
+
+- `toolIssues.report`, off by default, with `toolIssues.repository` and
+  `toolIssues.label` in the settings. With it on, a scheduled run that fails or
+  ends in an error, and is not a repeat, asks the test's own assistant where
+  the fix belongs: `auto-check`, `check`, `subject`, `machine`, or `unknown`.
+  The assistant reads the run, the check, auto-check's own source, and the
+  newest outcome of every other test folder under the root.
+- When the cause is in auto-check, the run opens an issue on auto-check's own
+  repository, or comments on the open issue with the same cause, and records
+  it in the test folder's `state.json`. The triage and the text stay in
+  `tool-issue/MM-DD-YYYY/`, and the run summary says what happened in one
+  `Tool issue:` line.
+- Tool issues carry the label `auto-check-report`, made on first use, and an
+  Environment section auto-check writes from facts.
+- `auto-check resolve --tool-issue`, with `--result <run folder>` and
+  `--dry-run`, asks by hand. With `toolIssues.report` off it prints the `gh`
+  commands it would run, and sends nothing.
+- `auto-check tool-issues`, with `<number>`, `--open`, `--lines`, `--json`, and
+  `--root`, lists the tool issues the test folders recorded.
+- `auto-check doctor` reports whether tool issues are on, where they go, and
+  whether `gh` can send them.
+- `npm run leak-scan` scans the files git would ship for local data, en and em
+  dashes, and stray carriage returns. It reads the names it looks for from the
+  machine and the settings each time it runs.
+
+### Changed
+
+- A scheduled failure that the triage places in auto-check no longer asks for
+  a proposed solution in the upstream clone.
+- Text that goes to auto-check's own repository is refused when it links to,
+  or references, another repository, mentions an account with `@`, or names
+  the repository under test.
+- `auto-check config set` takes `null` for a setting whose default is `null`.
+
 ## [1.0.0-alpha.0.1.1] - 2026-12-09
 
 ### Added

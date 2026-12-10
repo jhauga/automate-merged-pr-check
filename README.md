@@ -137,7 +137,8 @@ So the test keeps its seven newest runs, skips its scheduled runs after a failur
 | `auto-check inspect <pr-url>` | What auto-check makes of a pull request: its kind, its parts, its watched paths. |
 | `auto-check context validate` | Check `context.md` and `test-configuration.md`, rule by rule. |
 | `auto-check schedule install\|remove\|status` | The scheduled task of one test. |
-| `auto-check resolve [--propose\|--issue\|--pr]` | Carry a failure further by hand. |
+| `auto-check resolve [--propose\|--issue\|--pr\|--tool-issue]` | Carry a failure further by hand, or ask whether its cause is in auto-check itself. |
+| `auto-check tool-issues` | The issues this machine reported on auto-check's repository, from every test folder. |
 | `auto-check notify test` | Send a test notification through the enabled channels. |
 | `auto-check config get\|set\|unset\|list\|path` | Your settings: the root folder, the assistant, the models, notifications. |
 | `auto-check setup --assistant <name>` | Pick the assistant auto-check drives. |
@@ -167,6 +168,8 @@ Find Issue -> Resolve Issue -> Commit Solution -> Local Commit -> Remote Push ->
 ```
 
 Each step needs the one before it, and the form turns them on one at a time. A fix is applied in a git worktree of your clone, so your own checkout, branch, and files are never touched. Nothing is pushed unless you asked for it, and no commit message or pull request text leaves the machine with a local path, an account name, or an email address in it.
+
+When the cause is in auto-check itself, such as a prompt or the check kit that every check follows, `toolIssues.report` lets a scheduled run report it as an issue on auto-check's own repository, or comment on the open one, in public words only. See [When the cause is auto-check itself](docs/features/failure-pipeline/index.md#when-the-cause-is-auto-check-itself).
 
 ## Documentation
 

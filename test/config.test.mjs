@@ -195,3 +195,56 @@ test('"inherit" takes the user settings and objects override single values', () 
 
   assert.throws(() => resolveInherit({ notify: 'everything' }, config), ConfigError);
 });
+
+test('toolIssues starts off, with no repository and the auto-check-report label', () => {
+  assert.deepEqual(userDefaults().toolIssues, { report: false, repository: null, label: 'auto-check-report' });
+  for (const key of ['toolIssues.report', 'toolIssues.repository', 'toolIssues.label']) assert.ok(settingKeys().includes(key), key);
+});
+
+test('config set turns toolIssues.report on, names a repository, and refuses what the schema does not allow', async () => {
+  await withSettings(async ({ dir, env }) => {
+    await setSetting('toolIssues.report', parseSetting('toolIssues.report', 'true'), { env });
+    await setSetting('toolIssues.repository', parseSetting('toolIssues.repository', 'acme/demo-tool'), { env });
+    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, SETTINGS_FILE), 'utf8')), { toolIssues: { report: true, repository: 'acme/demo-tool' } });
+    assert.equal((await loadConfig({ env })).toolIssues.label, 'auto-check-report');
+    await assert.rejects(setSetting('toolIssues.repository', 'https://github.com/acme/demo-tool', { env }), (error) => error instanceof ConfigError
+      && /^\/toolIssues\/repository: "https:\/\/github\.com\/acme\/demo-tool" does not match/.test(error.problems[0]));
+    await assert.rejects(setSetting('toolIssues.label', '', { env }), (error) => /^\/toolIssues\/label: must be at least 1 character long$/.test(error.problems[0]));
+    await assert.rejects(setSetting('toolIssues.label', 'x'.repeat(51), { env }), (error) => /^\/toolIssues\/label: must be at most 50 characters long$/.test(error.problems[0]));
+    assert.throws(() => parseSetting('toolIssues.report', 'sometimes'), SettingError);
+  });
+});
+
+test('config get reads each toolIssues key, with whether the file sets it', async () => {
+  await withSettings(async ({ env }) => {
+    assert.deepEqual(await getSetting('toolIssues.report', { env }), { key: 'toolIssues.report', value: false, set: false });
+    assert.deepEqual(await getSetting('toolIssues.repository', { env }), { key: 'toolIssues.repository', value: null, set: false });
+    await setSetting('toolIssues.label', 'tool-report', { env });
+    assert.deepEqual(await getSetting('toolIssues.label', { env }), { key: 'toolIssues.label', value: 'tool-report', set: true });
+  });
+});
+
+test('config unset puts a toolIssues key back to its default, and null clears the repository', async () => {
+  await withSettings(async ({ dir, env }) => {
+    await setSetting('toolIssues.report', true, { env });
+    await setSetting('toolIssues.repository', 'acme/demo-tool', { env });
+    const removed = await unsetSetting('toolIssues.report', { env });
+    assert.deepEqual({ removed: removed.removed, value: removed.value }, { removed: true, value: false });
+    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, SETTINGS_FILE), 'utf8')), { toolIssues: { repository: 'acme/demo-tool' } });
+    assert.equal(parseSetting('toolIssues.repository', 'null'), null);
+    assert.equal(parseSetting('toolIssues.repository', ''), null);
+    await setSetting('toolIssues.repository', parseSetting('toolIssues.repository', 'null'), { env });
+    assert.equal((await loadConfig({ env })).toolIssues.repository, null);
+  });
+});
+
+test('config list shows the three toolIssues keys with their defaults', async () => {
+  await withSettings(async ({ env }) => {
+    const { entries } = await listSettings({ env });
+    assert.deepEqual(entries.filter((entry) => entry.key.startsWith('toolIssues.')), [
+      { key: 'toolIssues.report', value: false, set: false },
+      { key: 'toolIssues.repository', value: null, set: false },
+      { key: 'toolIssues.label', value: 'auto-check-report', set: false },
+    ]);
+  });
+});

@@ -29,7 +29,7 @@ auto-check: A test folder cannot be created inside the auto-check repository.
 - **It never tests the pull request's own commit.** Checks run against the newest commit of the base branch, so they prove the change still works where it landed.
 - **It never changes your clone in place.** A pull request that has not merged is tested in a scratch worktree under the test folder, rebased onto the newest base. A fix is applied in another worktree, on a branch of its own. Your checkout, your branch, and your files are never touched.
 - **It never pushes to the upstream repository, and never with force.** Fix branches go only to the remote that points at your fork, and only when Remote Push is on, or you passed `--push`.
-- **It never opens an issue or a pull request** unless Make PR is on, and never before the text has been checked.
+- **It never opens an issue or a pull request** unless Make PR is on, or `toolIssues.report` is on for an issue on auto-check's own repository, and never before the text has been checked.
 - **It never sends a notification** unless a channel is on, and `notify.dryRun` writes messages to a file instead of sending them.
 - **It never stores a secret in a file it writes.** Passwords and webhook secrets come from environment variables, named in the settings or in a test's `test-configuration.md`, and are read only when a message goes out.
 - **It never hands a secret to a check or an assistant.** `run.mjs` and every assistant start without the variables that hold notification passwords and secrets.
@@ -44,6 +44,8 @@ Before the tool commits, pushes, or opens an issue or a pull request, it scans t
 - The machine's user name, host name, or home folder, or the name and email in the clone's git settings.
 - An email address that is not a placeholder at `example.com`, `example.org`, `example.net`, or GitHub's `noreply` domain.
 - The address or the password of the test's own notification account, from its `test-configuration.md`. The refusal names the address, but never shows the password.
+
+A tool issue, the issue a scheduled run opens on auto-check's own repository when the cause is auto-check itself, is checked for all of that, and also refused when it holds a GitHub link or an `owner/repo#<n>` reference outside auto-check's repository, an `@` mention outside code, or the repository under test named in any form. So it never links to, or notifies, anyone else's repository or account. Its triage reads only the open issues that carry the label and were opened by the account `gh` is signed in as. See [When the cause is auto-check itself](../failure-pipeline/index.md#when-the-cause-is-auto-check-itself).
 
 When it stops, the changes stay staged in the worktree so you can look at them:
 
@@ -81,7 +83,8 @@ Every command that changes something outside the test folder has one:
 | `auto-check resolve --propose --dry-run` | Writes the prompt and stops. |
 | `auto-check resolve --issue --dry-run` | Prints the branch and every command, and what would stop a real run. Changes nothing in the clone. |
 | `auto-check resolve --pr --dry-run` | Prints the `gh` commands. Sends nothing. |
+| `auto-check resolve --tool-issue --dry-run` | Writes the triage prompt and stops. Starts no assistant and sends nothing. |
 
 ## Your data stays yours
 
-Nothing is uploaded anywhere by the tool itself. The assistant you choose sees what its prompt names: the failure report, the captures, the code under test, and the folders passed with `--add-dir`. Reports and results stay in the test folder, which ships with a `.gitignore` that keeps them out of version control, because they hold local paths.
+Nothing is uploaded anywhere by the tool itself, apart from what you turned on: a pushed branch, a pull request, a notification, or, with `toolIssues.report`, a tool issue in public words. The assistant you choose sees what its prompt names: the failure report, the captures, the code under test, and the folders passed with `--add-dir`. Reports and results stay in the test folder, which ships with a `.gitignore` that keeps them out of version control, because they hold local paths.

@@ -4,7 +4,7 @@
   "description": "Per-user settings for auto-check, read from the settings file in the user's configuration folder. Any setting left out takes its default.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["root", "assistant", "models", "notify", "schedule", "results", "repos", "assistants"],
+  "required": ["root", "assistant", "models", "notify", "schedule", "results", "toolIssues", "repos", "assistants"],
   "properties": {
     "$schema": { "type": "string" },
     "root": {
@@ -170,6 +170,29 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        }
+      }
+    },
+    "toolIssues": {
+      "description": "Issues auto-check opens on its own repository when a scheduled check fails because of auto-check itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report", "repository", "label"],
+      "properties": {
+        "report": {
+          "description": "A scheduled check that fails because of auto-check itself opens an issue on auto-check's repository, or comments on the open one.",
+          "type": "boolean"
+        },
+        "repository": {
+          "description": "Where tool issues go, as owner/repo. Null means auto-check's own repository, from its package.json.",
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$"
+        },
+        "label": {
+          "description": "The label every tool issue carries, made on first use.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
         }
       }
     },

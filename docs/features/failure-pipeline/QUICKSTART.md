@@ -62,6 +62,30 @@ Commands it would run:
 A real run would stop here: There is no proposed solution for the open failure yet.
 ```
 
+## When the cause is auto-check itself
+
+Turn the switch on once, for every test folder of yours:
+
+```sh
+auto-check config set toolIssues.report true
+```
+
+From then on, a scheduled run that fails or ends in an error, and is not a repeat, asks the test's assistant where the fix belongs. When the answer is auto-check, the run opens an issue on auto-check's repository, or comments on the open one with the same cause, and prints one line:
+
+```text
+Tool issue: opened #12 https://github.com/acme/demo-tool/issues/12
+```
+
+Ask by hand, for the newest run that did not pass, and see what this machine reported:
+
+```sh
+auto-check resolve --tool-issue --dry-run   # write the prompt only
+auto-check resolve --tool-issue             # ask, and send when the switch is on
+auto-check tool-issues --open               # the reported issues still open
+```
+
+With the switch off, `resolve --tool-issue` prints `Not sent: toolIssues.report is false.` and the `gh` commands it would run. Turn it off again with `auto-check config set toolIssues.report false`.
+
 ## Clean up a trial
 
 ```sh
@@ -80,3 +104,5 @@ And remove the `simulated` block from `state.json` if you used `--simulate-fail`
 | `No local clone of acme/demo-app is known` | Fill in Local Repository, or set `repos.localRepo`. |
 | `The commit would carry local data` | The staged change holds a path, a name, or an address. Look at the worktree. |
 | `already holds resolve-issue-demo-app` | The branch exists. The next run numbers it. |
+| `Tool issue: not sent: ...` | The tool issue text holds local data, or points outside auto-check's repository. Read the files in `tool-issue/MM-DD-YYYY/`. |
+| `Not sent: toolIssues.report is false.` | Turn the switch on, then run `auto-check resolve --tool-issue` again. |

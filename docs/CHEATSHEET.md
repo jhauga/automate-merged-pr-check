@@ -21,6 +21,8 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | `auto-check schedule install\|remove\|status [<folder>]` | Manage the schedule of one test. |
 | `auto-check notify test` | Send a sample on every enabled channel. |
 | `auto-check resolve [<folder>]` | Work on the open failure of one test. |
+| `auto-check resolve [<folder>] --tool-issue` | Ask whether a run that did not pass failed because of auto-check, and report it on auto-check's repository. |
+| `auto-check tool-issues [<number>]` | The tool issues this machine reported, from every test folder under the root. |
 | `auto-check config get\|set\|unset\|list\|path` | Read and write per-user settings. |
 | `auto-check setup --assistant <name>` | Make an assistant the default and check it. |
 | `auto-check doctor` | Report tools, settings, root folder, and skills. |
@@ -40,7 +42,7 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | `--branch <name>` | `--unmerged` | The branch of that clone to test. |
 | `--assistant claude\|copilot\|codex` | `<pr-url>` | Assistant for this run. |
 | `--model <name>` | `<pr-url>` | Model for this run. |
-| `--dry-run` | `<pr-url>`, `schedule`, `notify test`, `resolve` | Print what would happen, change nothing. |
+| `--dry-run` | `<pr-url>`, `schedule`, `notify test`, `resolve` | Print what would happen, change nothing. With `--tool-issue`, write the prompt only. |
 | `-y, --yes` | `<pr-url>`, `--name` | Accept every suggested answer instead of asking. |
 | `--no-schedule` | `<pr-url>` | Write the check without installing a schedule. |
 | `--no-baseline` | `<pr-url>` | Write the check without capturing a baseline. |
@@ -48,9 +50,13 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | `--simulate-fail <png>\|black` | `run` | Replace every capture, to try the failure path. |
 | `--no-notify` | `run` | Send no notifications for this run. |
 | `--scheduled` | `run` | Run the way the schedule does: follow Turn Off on Failed Test in `test-configuration.md`. |
-| `--propose`, `--issue`, `--pr` | `resolve` | Which follow-up step to take. |
+| `--propose`, `--issue`, `--pr`, `--tool-issue` | `resolve` | Which follow-up step to take. |
+| `--result <run folder>` | `resolve --tool-issue` | The run to ask about, instead of the newest one that did not pass. |
 | `--push` | `resolve` | Push the fix branch to your fork. |
-| `--json` | `inspect` | Print the summary as JSON. |
+| `--json` | `inspect`, `tool-issues` | Print the summary, or the records, as JSON. |
+| `--open` | `tool-issues` | Only the issues still open on GitHub, after one call. |
+| `--lines` | `tool-issues` | `<number> <test folder path>`, one line per issue and test folder, oldest issue first. |
+| `--root <folder>` | `tool-issues` | Read the test folders under this root. |
 
 ## Exit codes
 
@@ -75,10 +81,11 @@ Everything the tool takes, in tables. Each feature has a cheatsheet of its own u
 | `results/<timestamp>/` | One folder per run, with `result.json` and the captures. The newest are kept. |
 | `found-issue/MM-DD-YYYY/` | Failure reports. |
 | `proposed-solution/MM-DD-YYYY/` | Plans that fix them, and the resolve files. |
+| `tool-issue/MM-DD-YYYY/` | Where a failure's fix belongs, and the text of a tool issue. |
 | `repo/` or `worktree/` | The code under test. |
 | `logs/schedule.log` | What the scheduled runs printed. |
 | `schedule/` | The wrapper, which runs `auto-check run --scheduled`, and the task definition. |
-| `state.json` | Last run, last pass, open failure, stored conversation. |
+| `state.json` | Last run, last pass, open failure, stored conversation, tool issues reported. |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills/auto-check-*` | What an assistant reads in this folder. |
 
 ## A check's models
@@ -146,6 +153,9 @@ Flags take `true`, `false`, `yes`, or `no`, in any case. Absent reads as false. 
 | `repos.localRepo` | empty | Clone used when a form names none. |
 | `repos.upstreamRemote`, `originRemote`, `branchPrefix` | `upstream`, `origin`, `resolve-issue-` | Remotes and branch names for fixes. |
 | `assistants.<name>.skills`, `.instructions`, `.permissionMode` | per assistant | Where that assistant reads from, and how much it may do. |
+| `toolIssues.report` | `false` | A scheduled failure caused by auto-check opens an issue on auto-check's repository. |
+| `toolIssues.repository` | `null` | Where tool issues go, as `owner/repo`. `null` is auto-check's own repository. |
+| `toolIssues.label` | `auto-check-report` | The label tool issues carry. |
 
 ```sh
 auto-check config path          # where the file is
@@ -180,5 +190,7 @@ auto-check context validate                            # check both forms
 auto-check schedule status                             # when it runs next
 auto-check resolve --propose                           # ask for a plan that fixes it
 auto-check resolve --issue --dry-run                   # see every command a fix would run
+auto-check resolve --tool-issue                        # ask whether the cause is in auto-check
+auto-check tool-issues --open                          # the tool issues still open
 auto-check doctor                                      # what the machine is missing
 ```

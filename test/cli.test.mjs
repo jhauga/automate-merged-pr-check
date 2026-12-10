@@ -9,6 +9,7 @@ import { main } from '../lib/cli.mjs';
 import { codeRoot } from '../lib/paths.mjs';
 import { newTestConfig } from '../lib/test-config.mjs';
 import { CONFIG_DIR_VAR, SETTINGS_FILE } from '../lib/user-config.mjs';
+import { dayFolder } from '../lib/util/date.mjs';
 import { installFakeAssistant, installFakeGh } from './helpers/fake-github.mjs';
 import { shippedContext } from './helpers/shipped.mjs';
 
@@ -76,7 +77,7 @@ after(() => {
 test('--help lists every command and exits 0', () => {
   const { code, stdout } = cli(['--help']);
   assert.equal(code, 0);
-  const commands = ['<pr-url>', '-n, --name', 'run', 'inspect', 'context validate', 'schedule', 'notify test', 'resolve', 'config', 'setup', 'doctor'];
+  const commands = ['<pr-url>', '-n, --name', 'run', 'inspect', 'context validate', 'schedule', 'notify test', 'resolve', 'tool-issues', 'config', 'setup', 'doctor'];
   for (const command of commands) {
     assert.match(stdout, new RegExp(`auto-check ${command.replace(/[<>]/g, '.')}`));
   }
@@ -102,6 +103,13 @@ test('a command and --help lists that command\'s options, one line each', () => 
   assert.match(cli(['--help']).stdout, /^ {2}auto-check run \[<folder>\] .*\[--scheduled\]$/m);
   assert.match(stdout, /^ {2}-v, --version {2,}Print the version of auto-check and exit\.$/m);
   assert.match(cli(['resolve', '--help']).stdout, /^ {2}--push {2,}Push the branch to your fork\./m);
+  const resolveHelp = cli(['resolve', '--help']).stdout;
+  assert.match(resolveHelp, /^ {2}auto-check resolve \[<folder>\] --tool-issue \[--result <run folder>\] \[--dry-run\]$/m);
+  assert.match(resolveHelp, /^ {2}--tool-issue {2,}Ask the assistant whether a failed run's fix belongs in auto-check/m);
+  assert.match(resolveHelp, /^ {2}--result <run folder> {2,}The run --tool-issue looks at/m);
+  const toolIssuesHelp = cli(['tool-issues', '--help']).stdout;
+  assert.match(toolIssuesHelp, /^Usage:\n {2}auto-check tool-issues \[<number>\] \[--open\] \[--lines\] \[--json\] \[--root <folder>\]$/m);
+  for (const flag of ['--open', '--lines', '--json', '--root <folder>']) assert.match(toolIssuesHelp, new RegExp(`^ {2}${flag} {2,}\\S`, 'm'));
   assert.match(cli(['config', '--help']).stdout, /^ {2}auto-check config get\|set\|unset\|list\|path/m);
 });
 
@@ -120,6 +128,9 @@ test('config writes, reads, and clears one setting in the settings file', () => 
   const list = cli(['config', 'list'], base, env);
   assert.match(list.stdout, /^ {2}assistant {2,}claude {2}\(default\)$/m);
   assert.match(list.stdout, /^ {2}results\.keep {2,}14 {2}\(default\)$/m);
+  assert.match(list.stdout, /^ {2}toolIssues\.report {2,}false {2}\(default\)$/m);
+  assert.match(list.stdout, /^ {2}toolIssues\.repository {2,}null {2}\(default\)$/m);
+  assert.match(list.stdout, /^ {2}toolIssues\.label {2,}auto-check-report {2}\(default\)$/m);
 
   assert.match(cli(['config', 'unset', 'root'], base, env).stdout, /^Removed root\. It falls back to no value\.$/m);
   assert.equal(cli(['config', 'get', 'root'], base, env).stdout, '\n');
@@ -591,4 +602,152 @@ test('context validate checks test-configuration.md by its name, and both forms 
   assert.doesNotMatch(one.stdout, /^Merged PR/m);
   assert.match(one.stdout, /^Scheduled runs +skipped after a failed run +pass$/m);
   assert.match(one.stderr, /^test-configuration\.md:12: /m);
+});
+
+/** An environment for the tool issue commands: settings of its own, the fake gh logging to a file, and scripted triage answers. */
+function toolIssueEnv(name, { settings = {}, answers = null, extra = {} } = {}) {
+  const env = ownSettings(name, { toolIssues: { repository: 'acme/demo-tool', ...settings } });
+  const log = path.join(base, `${name}-gh.log`);
+  writeFileSync(log, '');
+  return { env: { ...env, FAKE_GH_LOG: log, ...(answers ? { FAKE_ASSISTANT_ANSWER_DIR: answers } : {}), ...extra }, ghCalls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };
+}
+
+function triageAnswers(name) {
+  const dir = path.join(base, 'answers', name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'tool-issue.md'), '---\nowner: auto-check\nduplicateOf: none\n---\n\n# The check kit loses the error of a failed layer\n\n## Evidence\n\nThe log.\n\n## Where the fix belongs\n\nThe kit.\n\n## The fix\n\nKeep the error.\n');
+  writeFileSync(path.join(dir, 'issue-title.txt'), 'Check kit: a failed layer loses its error\n');
+  writeFileSync(path.join(dir, 'issue-body.md'), '## What happened\n\nA check stopped with an error.\n\n## Where it fails in auto-check\n\nThe check kit.\n\n## How to see it\n\nRun a check whose layer throws.\n');
+  return dir;
+}
+
+function withRun(dir, name, record) {
+  const runDir = path.join(dir, 'results', name);
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(path.join(runDir, 'result.json'), JSON.stringify(record));
+  return runDir;
+}
+
+test('resolve --tool-issue with toolIssues.report off writes the files and prints the commands, sending nothing', () => {
+  const dir = copyWithCheck('automate-pr-tool-issue-off');
+  withRun(dir, '2026-12-09T03-30-02', { outcome: 'error', error: 'hostApp: the app offers no such model', failing: ['error: hostApp: the app offers no such model'] });
+  withRun(dir, '2026-12-09T15-00-00', { outcome: 'pass' });
+  const { env, ghCalls } = toolIssueEnv('tool-issue-off', { answers: triageAnswers('off') });
+  const { code, stdout, stderr } = cli(['resolve', '--tool-issue'], dir, env);
+  assert.equal(code, 0, stderr);
+  const day = path.join('tool-issue', dayFolder(new Date()));
+  assert.ok(stdout.startsWith([
+    `Run: ${path.join('results', '2026-12-09T03-30-02')} (error)`,
+    `Triage: ${path.join(day, 'tool-issue.md')}, written by Claude Code`,
+    'Cause: The check kit loses the error of a failed layer',
+    'Not sent: toolIssues.report is false.',
+    'It would run:',
+    '  gh label create auto-check-report --repo acme/demo-tool --color 5319e7 --description "Reported by auto-check from a scheduled check"  (only when acme/demo-tool lacks the label)',
+    '  gh issue create --repo acme/demo-tool --label auto-check-report --title "Check kit: a failed layer loses its error" --body-file ',
+  ].join('\n')), stdout);
+  assert.match(stdout, /\nTurn it on with auto-check config set toolIssues\.report true, then run this command again\.\n$/);
+  assert.deepEqual(ghCalls(), ['api user --jq .login', 'issue list --repo acme/demo-tool --label auto-check-report --author demo-user --state open --limit 50 --json number,title,body,url']);
+  assert.match(readFileSync(path.join(dir, day, 'issue-body.md'), 'utf8'), /^## Environment$/m);
+  assert.equal(existsSync(path.join(dir, 'state.json')) ? JSON.parse(readFileSync(path.join(dir, 'state.json'), 'utf8')).toolIssues : undefined, undefined);
+
+  const on = toolIssueEnv('tool-issue-on', { settings: { report: true }, answers: triageAnswers('on') });
+  const sent = cli(['resolve', '--tool-issue', '--result', '2026-12-09T03-30-02'], dir, on.env);
+  assert.equal(sent.code, 0, sent.stderr);
+  assert.match(sent.stdout, /^Tool issue: opened #1 https:\/\/github\.com\/acme\/demo-tool\/issues\/1$/m);
+  assert.deepEqual(on.ghCalls().map((call) => call.split(' ').slice(0, 2).join(' ')), ['api user', 'issue list', 'label list', 'label create', 'issue create']);
+  assert.equal(JSON.parse(readFileSync(path.join(dir, 'state.json'), 'utf8')).toolIssues[0].number, 1);
+
+  const dry = cli(['resolve', '--tool-issue', '--dry-run'], dir, toolIssueEnv('tool-issue-dry').env);
+  assert.equal(dry.code, 0, dry.stderr);
+  assert.match(dry.stdout, /^Dry run: no assistant was started\.\nPrompt: .*tool-issue\.prompt\.md\nIt would write: .*tool-issue\.md\n$/m);
+});
+
+test('resolve --result goes only with --tool-issue, and needs a run folder that did not pass', () => {
+  const dir = copyWithCheck('automate-pr-tool-issue-result');
+  withRun(dir, '2026-12-09T15-00-00', { outcome: 'pass' });
+  mkdirSync(path.join(dir, 'results', 'notes'), { recursive: true });
+  const { env } = toolIssueEnv('tool-issue-result');
+  const notARun = cli(['resolve', '--tool-issue', '--result', 'notes'], dir, env);
+  assert.equal(notARun.code, 4);
+  assert.match(notARun.stderr, /^auto-check: --result needs a run folder that holds a result\.json; notes is not one\.$/m);
+  assert.equal(cli(['resolve', '--tool-issue', '--result', path.join(base, 'nowhere')], dir, env).code, 4);
+  assert.match(cli(['resolve', '--tool-issue', '--result', '2026-12-09T15-00-00'], dir, env).stderr, /passed, so there is nothing to look at/);
+  assert.match(cli(['resolve', '--propose', '--result', '2026-12-09T15-00-00'], dir, env).stderr, /--result goes with --tool-issue\./);
+  assert.equal(cli(['resolve', '--tool-issue', '--push'], dir, env).code, 4);
+  assert.equal(cli(['resolve', '--tool-issue', '--propose'], dir, env).code, 4);
+  const none = cli(['resolve', '--tool-issue'], dir, env);
+  assert.equal(none.code, 2);
+  assert.match(none.stderr, /automate-pr-tool-issue-result has no finished run that did not pass/);
+});
+
+/** A root with two test folders that recorded tool issues, and one plain folder. */
+function toolIssueRoot() {
+  const root = path.join(base, 'tool-issue-root');
+  const record = (number, action, at) => ({ number, url: `https://github.com/acme/demo-tool/issues/${number}`, title: `Cause ${number}`, action, at });
+  const folders = {
+    canvas: path.join(root, 'automate-pr-sample-canvas'),
+    spaced: path.join(root, 'sample app'),
+  };
+  const states = {
+    canvas: { toolIssues: [record(5, 'opened', '2026-12-10T08:00:00.000Z'), record(2, 'commented', '2026-12-09T08:30:00.000Z')] },
+    spaced: { toolIssues: [record(2, 'opened', '2026-12-09T08:00:00.000Z')] },
+  };
+  for (const [key, dir] of Object.entries(folders)) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'check.config.json'), '{}');
+    writeFileSync(path.join(dir, 'run.mjs'), '');
+    writeFileSync(path.join(dir, 'state.json'), JSON.stringify(states[key]));
+  }
+  mkdirSync(path.join(root, 'notes'), { recursive: true });
+  return { root, ...folders };
+}
+
+test('tool-issues --lines prints the oldest issue first, one line per test folder, with the path last', () => {
+  const { root, canvas, spaced } = toolIssueRoot();
+  const { env, ghCalls } = toolIssueEnv('tool-issues-lines', { extra: { FAKE_GH_ISSUES: JSON.stringify([{ number: 2, title: 'Cause 2', body: '', url: '' }]) } });
+  const all = cli(['tool-issues', '--lines', '--root', root], base, env);
+  assert.equal(all.code, 0, all.stderr);
+  assert.equal(all.stdout, `2 ${canvas}\n2 ${spaced}\n5 ${canvas}\n`);
+  assert.deepEqual(ghCalls(), [], 'without --open, --lines reads no GitHub state');
+
+  const open = cli(['tool-issues', '--open', '--lines', '--root', root], base, env);
+  assert.equal(open.code, 0, open.stderr);
+  assert.equal(open.stdout, `2 ${canvas}\n2 ${spaced}\n`);
+  assert.deepEqual(ghCalls().map((call) => call.split(' ').slice(0, 2).join(' ')), ['api user', 'issue list']);
+
+  const table = cli(['tool-issues', '--root', root], base, env);
+  assert.equal(table.code, 0, table.stderr);
+  assert.match(table.stdout, /^Issue +State +Action +Test folder +Date +Title\n#5 +closed +opened +automate-pr-sample-canvas +2026-12-1\d +Cause 5\n#2 +open +/);
+  const one = JSON.parse(cli(['tool-issues', '5', '--json', '--root', root], base, env).stdout);
+  assert.deepEqual(one.map((entry) => [entry.number, entry.name, entry.state]), [[5, 'automate-pr-sample-canvas', 'closed']]);
+});
+
+test('tool-issues exits 0 with no records and makes no GitHub call, and --open exits 2 when gh cannot read GitHub', () => {
+  const { root } = toolIssueRoot();
+  const empty = path.join(base, 'tool-issue-empty-root');
+  mkdirSync(path.join(empty, 'automate-pr-sample-canvas'), { recursive: true });
+  const signedOut = toolIssueEnv('tool-issues-signed-out', { extra: { FAKE_GH_SIGNED_OUT: '1' } });
+
+  const none = cli(['tool-issues', '--root', empty], base, signedOut.env);
+  assert.equal(none.code, 0, none.stderr);
+  assert.equal(none.stdout, `No tool issue is recorded in the test folders under ${empty}.\n`);
+  const noneLines = cli(['tool-issues', '--open', '--lines', '--root', empty], base, signedOut.env);
+  assert.deepEqual([noneLines.code, noneLines.stdout, noneLines.stderr], [0, '', '']);
+  assert.deepEqual(signedOut.ghCalls(), []);
+
+  const failed = cli(['tool-issues', '--open', '--lines', '--root', root], base, signedOut.env);
+  assert.equal(failed.code, 2);
+  assert.equal(failed.stdout, '');
+  assert.match(failed.stderr, /^auto-check: gh api user failed: To get started with GitHub CLI, please run: {2}gh auth login\n$/);
+  const unknown = cli(['tool-issues', '--root', root], base, signedOut.env);
+  assert.equal(unknown.code, 0);
+  assert.match(unknown.stderr, /^auto-check: the issue states are unknown: gh api user failed: /);
+  assert.match(unknown.stdout, /^#5 +unknown +opened /m);
+
+  assert.equal(cli(['tool-issues', 'five', '--root', root], base, signedOut.env).code, 4);
+  assert.equal(cli(['tool-issues', '--lines', '--json', '--root', root], base, signedOut.env).code, 4);
+  const unset = cli(['tool-issues'], base, ownSettings('tool-issues-no-root'));
+  assert.equal(unset.code, 2);
+  assert.match(unset.stderr, /No root folder is set/);
+  assert.equal(cli(['tool-issues', '--root', path.join(base, 'no-such-root')], base, signedOut.env).code, 2);
 });

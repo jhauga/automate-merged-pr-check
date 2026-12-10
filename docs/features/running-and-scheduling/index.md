@@ -21,7 +21,7 @@ auto-check run
 3. Runs `run.mjs` with the check's timeout, holding the machine-wide lock while it drives a desktop app.
 4. Compares the captures with `baseline/`, as `compare.strategy` says.
 5. Writes `results/<timestamp>/result.json`, updates `state.json`, and deletes the oldest run folders past the number [test-configuration.md](../test-configuration/index.md) keeps.
-6. Notifies as `test-configuration.md` says, and hands a failure to [the failure pipeline](../failure-pipeline/index.md).
+6. Notifies as `test-configuration.md` says, and hands a failure to [the failure pipeline](../failure-pipeline/index.md). A scheduled run that fails, with `toolIssues.report` on, first asks whether the cause is auto-check itself; the test folder stays locked until that is answered, for up to 30 minutes.
 
 A run given `--scheduled`, as every schedule does, first reads the newest finished run. When that run failed and Turn Off on Failed Test is `true` in `test-configuration.md`, it stops there, writes nothing, and exits 0:
 

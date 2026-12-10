@@ -28,7 +28,47 @@ nav_order: 2
 | `auto-check resolve --pr` | Open the pull request, or write the text to open it later. |
 | `auto-check resolve --pr --push` | Push first, then open it. |
 | `auto-check resolve <step> --dry-run` | Print every command, change nothing. |
+| `auto-check resolve --tool-issue` | Ask whether the newest run that did not pass failed because of auto-check, and report it when `toolIssues.report` is on. |
+| `auto-check resolve --tool-issue --result <run folder>` | The same, for another run: a path, or a folder name under `results/`. |
+| `auto-check resolve --tool-issue --dry-run` | Write the prompt only. |
+| `auto-check tool-issues [<number>] [--open] [--lines] [--json]` | The tool issues this machine reported. |
 | `auto-check` | Show whether a failure is open. |
+
+## When the cause is auto-check itself
+
+| Asked when | All of these |
+| --- | --- |
+| Started by | the schedule (`run --scheduled`) |
+| Outcome | `fail` or `error`, not simulated |
+| Repeat | no |
+| Setting | `toolIssues.report` true |
+| Skipped | the newest record names an open issue, with the same failing checks: `still #<n>` |
+
+| Owner | The fix belongs in |
+| --- | --- |
+| `auto-check` | auto-check: the kit, the runner, or a prompt, template, or skill checks follow. Wins over `check`. |
+| `check` | the test folder alone |
+| `subject` | the code under test |
+| `machine` | this machine or the host app |
+| `unknown` | nobody can tell |
+
+| Line | Means |
+| --- | --- |
+| `Tool issue: opened #<n> <url>` | a new issue |
+| `Tool issue: commented on #<n> <url>` | the same cause as an open issue |
+| `Tool issue: still #<n>` | nothing asked |
+| `Tool issue: none, the cause is in the <owner> (<file>)` | another owner, nothing sent |
+| `Tool issue: not sent: <problem>` | refused or failed; send later with `resolve --tool-issue` |
+| `Tool issue: not decided: <reason>` | no answer |
+| `Proposed solution: not asked, the cause is in auto-check (#<n>)` | a `fail` placed in auto-check skips Resolve Issue |
+
+| `tool-issues` option | What it does |
+| --- | --- |
+| `<number>` | only that issue |
+| `--open` | only the open ones, after one GitHub call |
+| `--json` | the records as JSON |
+| `--lines` | `<number> <test folder path>`, oldest issue first |
+| `--root <folder>` | another root |
 
 ## Files
 
@@ -43,6 +83,11 @@ nav_order: 2
 | `.../resolve/pr-title.txt`, `pr-body.md` | the assistant, for `--pr` |
 | `.../resolve/pull-request.md`, `patch.diff` | `--pr` without Make PR |
 | `resolve-worktree/` | `--issue`, removed when it is done |
+| `tool-issue/MM-DD-YYYY/tool-issue.prompt.md` | a scheduled failure with `toolIssues.report`, or `--tool-issue` |
+| `.../tool-issue.md` | the assistant: the owner, and `duplicateOf` |
+| `.../issue-title.txt`, `issue-body.md` | the assistant, for a new tool issue |
+| `.../issue-comment.md` | the assistant, for an open tool issue with the same cause |
+| `state.json` `toolIssues` | the record, newest first, at most 20 |
 
 ## The report
 

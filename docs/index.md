@@ -37,6 +37,7 @@ You contributed something, it was merged, and the repository moved on. Six month
     results/<timestamp>/           one folder per run, the newest kept
     found-issue/MM-DD-YYYY/        failure reports
     proposed-solution/MM-DD-YYYY/  plans that fix them
+    tool-issue/MM-DD-YYYY/         where a failure's fix belongs, when it may be auto-check
     logs/, schedule/, repo/        the run log, the schedule files, the code under test
   automate-pr-sample-app/          the next pull request, in its own folder
 ```
@@ -80,6 +81,8 @@ Find Issue -> Resolve Issue -> Commit Solution -> Local Commit -> Remote Push ->
 
 Each step needs the one before it, and `context.md` turns them on one at a time. A fix is applied in a git worktree of your clone, so your own checkout, branch, and files are never touched. Nothing is pushed unless you asked for it, and no commit message or pull request text leaves the machine carrying a local path, an account name, or an email address.
 
+When a failure's cause is in auto-check itself, `toolIssues.report` lets the scheduled run report it on auto-check's own repository, so one fix there mends every check that fails the same way.
+
 ## Settings are per user
 
 Settings live in your own configuration folder, not in any repository. `auto-check config path` prints the file, and `auto-check.config.schema.json` in this repository describes every key.
@@ -105,7 +108,7 @@ Secrets never go in the settings file: a setting names an environment variable, 
 | [Configuration](features/configuration/index.md) | Per-user settings, the schema, and secrets. |
 | [Checks](features/checks/index.md) | Check kinds, the capability ladder, the contract, baselines, motion pairs, and the model a host app check drives. |
 | [Running and scheduling](features/running-and-scheduling/index.md) | What a run does, and the schedule on each platform. |
-| [The failure pipeline](features/failure-pipeline/index.md) | Reports, proposed solutions, fix branches, and pull requests. |
+| [The failure pipeline](features/failure-pipeline/index.md) | Reports, proposed solutions, fix branches, pull requests, and tool issues for causes in auto-check itself. |
 | [Notifications](features/notifications/index.md) | Email, text messages, and webhooks. |
 | [Assistants](features/assistants/index.md) | Commands, models, effort, skills, and permissions. |
 | [Safety](features/safety/index.md) | The guard, the outbound checks, and every dry run. |

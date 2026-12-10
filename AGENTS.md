@@ -38,7 +38,7 @@ The folders named `auto-check-*` in `skills/` are auto-check's skills. They are 
 
 ## Working on this repository
 
-- Use Node.js 20.19 or newer and ES modules. Run `npm test` before finishing a change.
+- Use Node.js 20.19 or newer and ES modules. Run `npm test` and `npm run leak-scan` before finishing a change. The scan exits 0 when clean and 1 when it finds local data, a dash, or a stray carriage return.
 - Keep the command line, its help, and the documentation in step: every option appears in `auto-check --help`, in the command's own `--help`, and in the cheatsheet.
 - Tests never read or write the settings of the person running them: each one points `AUTO_CHECK_CONFIG_DIR` at a folder of its own.
 - A test folder is never created inside this repository. The guard refuses it, and the suite uses temporary folders.

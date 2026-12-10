@@ -49,6 +49,7 @@ That folder holds `config.json`, `.env`, and `model-cache.json`.
 | `schedule.linux.cron`, `.unit` | `0 3 * * *`, `systemd-user` |
 | `results.keep` | `14`, for a test folder without `test-configuration.md` |
 | `repos.localRepo`, `.upstreamRemote`, `.originRemote`, `.branchPrefix` | empty, `upstream`, `origin`, `resolve-issue-` |
+| `toolIssues.report`, `.repository`, `.label` | `false`, `null` (auto-check's own repository), `auto-check-report` |
 | `assistants.claude.skills`, `.instructions`, `.permissionMode` | `.claude/skills`, `CLAUDE.md`, `bypass` |
 | `assistants.copilot.skills`, `.instructions`, `.permissionMode` | `.github/skills`, `.github/copilot-instructions.md`, `allow-all-tools` |
 | `assistants.codex.skills`, `.instructions`, `.permissionMode` | `.agents/skills`, `AGENTS.md`, `workspace-write` |

@@ -64,7 +64,7 @@ Tests, documentation, graphics, and the CI workflow stay on GitHub. `npm pack
 ## Release steps
 
 1. `npm test` on Windows and under WSL, on the oldest supported Node.js and the
-   newest.
+   newest, and `npm run leak-scan` clean.
 2. Update `CHANGELOG.md`: a new `## [<version>] - <date>` heading at the top,
    described generically.
 3. `npm version <version>` and push the tag.

@@ -46,6 +46,16 @@ And try it without sending anything:
 auto-check notify test --dry-run
 ```
 
+## Report causes in auto-check itself
+
+```sh
+auto-check config set toolIssues.report true              # scheduled failures caused by auto-check open an issue
+auto-check config set toolIssues.repository acme/demo-tool  # a fork's own repository, instead of auto-check's
+auto-check doctor                                         # tool issues: on: acme/demo-tool, label auto-check-report
+```
+
+`auto-check config set toolIssues.report false` turns it off again.
+
 ## Keep your settings out of a trial
 
 ```sh

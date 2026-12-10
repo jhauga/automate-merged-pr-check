@@ -240,3 +240,18 @@ test('the tasks row lists the scheduled checks and warns about one whose folder 
   assert.match(broken.detail, /"auto-check automate-pr-gone" no longer points at a test folder/);
   assert.match(broken.detail, /schtasks \/Delete \/TN <name>/);
 });
+
+test('the tool issues row shows off, and on with the repository and label, failing without a signed-in gh', () => {
+  assert.deepEqual(row(rows(), 'tool issues'), { name: 'tool issues', status: 'info', detail: 'off' });
+  const on = { ...defaults(), toolIssues: { report: true, repository: 'acme/demo-tool', label: 'auto-check-report' } };
+  assert.deepEqual(row(rows({ config: on }), 'tool issues'), { name: 'tool issues', status: 'ok', detail: 'on: acme/demo-tool, label auto-check-report' });
+  const noGh = fakeProbe({ which: (command) => (command === 'gh' ? null : ON_PATH[command] ?? null) });
+  const missing = row(rows({ config: on, probe: noGh }), 'tool issues');
+  assert.equal(missing.status, 'fail');
+  assert.equal(missing.detail, 'on: acme/demo-tool, label auto-check-report; gh is not on PATH, so nothing can be reported');
+  const signedOut = fakeProbe({ run: (file, args) => ({ status: args[0] === 'auth' ? 1 : 0, stdout: 'gh 1.0.0\n', stderr: '' }) });
+  const out = row(rows({ config: on, probe: signedOut }), 'tool issues');
+  assert.equal(out.status, 'fail');
+  assert.match(out.detail, /; gh is not signed in, so nothing can be reported; run gh auth login$/);
+  assert.equal(exitCodeFor(rows({ config: on, probe: signedOut })), 1);
+});
