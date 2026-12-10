@@ -36,3 +36,11 @@ test('the write-check skill has a host app check choose its model through the ki
   assert.match(text, /^- `lib\/model-choice\.mjs`: /m);
   assert.ok(text.includes('In a host app, choose the model with `ctx.chooseModel` over the items `scanMenuItems` reads; never match a model by an exact label.'));
 });
+
+test('the write-check skill and the ladder have a host app check attach through the kit', () => {
+  const skill = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('In a host app, attach to its interface with the kit\'s `attachHostApp`, and take the page from `page()` or `step(fn)` in every step.'));
+  const ladder = readFileSync(path.join(codeRoot, 'prompts', 'capability-ladder.md'), 'utf8');
+  assert.match(ladder, /^3\. Attach to the app's interface through the check kit's `attachHostApp`, never through a `chromium\.connectOverCDP` of your own that keeps the first page it finds\./m);
+  assert.doesNotMatch(ladder, /attach again until the controls you need exist/);
+});

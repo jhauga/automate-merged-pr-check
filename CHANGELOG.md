@@ -4,6 +4,20 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.2.1] - 2026-12-10
+
+### Fixed
+
+- Host app checks no longer fail at random with "Target page, context or
+  browser has been closed" when the app replaces its interface page, restarts
+  the browser behind it, or quits and starts again to apply an update, after
+  its controls first showed. The check kit gains `attachHostApp`, whose
+  `page()` always yields the live interface page and whose `step(fn)` runs a
+  step once more when its page closed under it, with `readDevToolsPort`,
+  `devToolsVersion`, and `isClosedError`. An app that quits and does not start
+  again ends the layer with an error that says so. The capability ladder and
+  the write-check skill now have host app checks attach through it. (#1)
+
 ## [1.0.0-alpha.0.2.0] - 2026-12-09
 
 ### Added
