@@ -40,6 +40,7 @@ Read these files at the repository root before changing a check. They are the te
 - Keep runs offline and repeatable: loopback servers on port 0, a fixed viewport, an installed browser, and nothing downloaded at run time.
 - In a host app, choose the model with `ctx.chooseModel` over the items `scanMenuItems` reads; never match a model by an exact label.
 - In a host app, attach to its interface with the kit's `attachHostApp`, and take the page from `page()` or `step(fn)` in every step. Never keep the first page you attached to: the app can replace it, restart its browser, or quit and start again to apply an update.
+- In a host app, wait with the kit's `waitForProfileRelease` before every launch, and give `attachHostApp` your own `launch` function and a `log` that prints. A start can come up with no debugging port, as when the browser of the app just closed still holds its profile folder; the kit launches such a start again instead of waiting it out, and the run's log shows it.
 - In a host app, delete every conversation the check creates, restore settings, and leave the app as you found it, never running with a debugging port open. Do it from a `finally` block that does not depend on the captures, so a failed, stopped, or simulated run cleans up too.
 - Throw for a machine problem, such as a missing browser or no desktop session, so the run reports an error instead of a broken subject.
 - Work only inside the check folder. Never push, open issues or pull requests, install anything globally, or write secrets into files.

@@ -44,3 +44,13 @@ test('the write-check skill and the ladder have a host app check attach through 
   assert.match(ladder, /^3\. Attach to the app's interface through the check kit's `attachHostApp`, never through a `chromium\.connectOverCDP` of your own that keeps the first page it finds\./m);
   assert.doesNotMatch(ladder, /attach again until the controls you need exist/);
 });
+
+test('the write-check skill and the ladder have a host app check launch again a start with no debugging port', () => {
+  const skill = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('In a host app, wait with the kit\'s `waitForProfileRelease` before every launch, and give `attachHostApp` your own `launch` function and a `log` that prints.'));
+  const ladder = readFileSync(path.join(codeRoot, 'prompts', 'capability-ladder.md'), 'utf8');
+  assert.match(ladder, /^1\. Close any running instance of the host app first, .* wait with the check kit's `waitForProfileRelease\(profileDir\)` until the browser behind the app's interface has let go of its profile folder\./m);
+  assert.match(ladder, /^2\. Launch the app with .* Never wait such a start out: it is launched again, through the `launch` function of step 3\.$/m);
+  assert.match(ladder, /^3\. Attach to the app's interface .* Give it `launch` too: a function of your own that closes the app as step 1 says and starts it again as step 2 says\./m);
+  assert.match(ladder, /^3\. Attach to the app's interface .* give it a `log` that prints each line with the time/m);
+});

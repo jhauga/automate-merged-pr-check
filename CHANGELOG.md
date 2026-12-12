@@ -4,6 +4,22 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.2.2] - 2026-12-12
+
+### Fixed
+
+- Host app checks no longer end in an error after a start of the app that
+  opened no debugging port, with "no DevToolsActivePort written after the
+  launch". `attachHostApp` in the check kit takes the check's own `launch`
+  function, with `launchAttempts` and `portWaitMs`, and launches such a start
+  again instead of waiting it out. Each extra launch is noted in the run's
+  result, and the error after the last one says how many launches were tried
+  and what the profile folder showed. The kit gains `waitForProfileRelease`
+  and `profileLock`, so a check waits until the browser of the app it just
+  closed has let go of the interface's profile folder before it launches the
+  app. The capability ladder and the write-check skill have host app checks
+  use both, and print the kit's log lines into the run's log. (#2)
+
 ## [1.0.0-alpha.0.2.1] - 2026-12-10
 
 ### Fixed

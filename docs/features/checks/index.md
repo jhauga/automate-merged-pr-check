@@ -116,6 +116,8 @@ A `hostApp` run needs a signed-in desktop session. Without one, the layer stops 
 
 A host app can replace its interface page, restart the browser behind it, or quit and start again to apply an update, even after its controls first showed. Checks attach through the kit's `attachHostApp`, which finds the live page again, connects again on a new port, waits for an app that starts again, and runs a step once more when its page closed under it. Each of these is noted in the run's result. An app that quits and does not start again ends the layer with an error that says so.
 
+A start of the app can also come up with no debugging port, as when the browser of the instance the check just closed still holds the interface's profile folder. Such a start never opens one. Checks wait with the kit's `waitForProfileRelease` until that browser has let go of the interface's profile folder before every launch, and give `attachHostApp` their own `launch` function, so the kit launches a start with no port again instead of waiting it out. Each extra launch is noted in the run's result, with what the profile folder showed. A check that prints the kit's `log` lines has each launch in the run's `run.log`.
+
 ## Choosing the model in a host app
 
 A host app check sends the app a prompt, so it drives the app with one of the app's models. The check reads every model the app's model picker offers, models inside groups such as "More models" included, and the kit chooses one by `models` in `check.config.json`. A label that gains a price or a badge, or a model that moves into a group, does not stop the run.
