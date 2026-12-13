@@ -105,6 +105,21 @@ test('color-sample: a shifted scene keeps its palette, a black view does not', (
   assert.match(black.detail, /^the capture is uniform: 100% of it is near-black, where the baseline is mostly green$/);
 });
 
+test('color-sample: a capture of another size than its baseline names both sizes', () => {
+  const scene = passImage();
+  const wide = { width: WIDTH * 2, height: HEIGHT, data: Buffer.alloc(WIDTH * 2 * HEIGHT * 4) };
+  for (let y = 0; y < HEIGHT; y += 1) {
+    for (let x = 0; x < WIDTH * 2; x += 1) scene.data.copy(wide.data, (y * WIDTH * 2 + x) * 4, (y * WIDTH + (x % WIDTH)) * 4, (y * WIDTH + (x % WIDTH)) * 4 + 4);
+  }
+  const resized = compareColors(scene, wide);
+  assert.equal(resized.ok, true, resized.detail);
+  assert.match(resized.detail, /^palette distance \d\.\d\d from the baseline \(allowed 0\.25\); mostly green, where the baseline is mostly green; the capture is 128x48 where the baseline is 64x48$/);
+  assert.doesNotMatch(compareColors(scene, passImage(3)).detail, /where the baseline is \d+x\d+/);
+  const black = compareColors(scene, { width: 32, height: 24, data: Buffer.alloc(32 * 24 * 4, 0) });
+  assert.equal(black.ok, false);
+  assert.match(black.detail, /; the capture is 32x24 where the baseline is 64x48$/);
+});
+
 test('liveness: the scene is live, the black view is uniform, and frames must move', () => {
   assert.equal(checkLiveness(passImage()).ok, true);
   const black = checkLiveness(failImage());

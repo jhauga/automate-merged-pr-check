@@ -86,7 +86,7 @@ Rules for `run.mjs`:
 - Exit codes come from the kit: 0 when every assertion passes, 1 when one fails, 2 when the check throws or asserts nothing. Throw for a problem with the machine, such as a missing browser, a missing desktop session, or a host app that never starts. That reports an error, not a broken subject. A layer that throws stops only itself, so the other layer still runs and can still save its baseline.
 - Base every assertion on a value that came back from `ctx.image`, `ctx.text`, or `ctx.json`. Under `--simulate-fail` every capture still runs, and the kit then replaces its value (a black image, empty text, or `null` from `ctx.json`) so that a sound check fails with exit 1. Save exit codes and page facts through `ctx.text` or `ctx.json` too, and read fields with optional chaining (`facts?.canvas?.width`) so a simulated failure fails an assertion instead of throwing.
 - Give artifacts stable names, such as `page-initial` and `page-after-click`. The comparison matches them with the baseline by name.
-- Keep captures stable between runs: a fixed viewport and scale, the same steps in the same order, and a wait for the subject to settle before each capture.
+- Keep captures stable between runs: a fixed viewport and scale, the same steps in the same order, and a wait for the subject to settle before each capture. A view inside a host app takes the size of its panel, which changes between runs, so pin it with the kit's `pinView(page, { width, height })` before each capture.
 - Clean up everything the run started, even after a failure: servers, browsers, sandboxes, temporary files, and anything opened in a host app.
 - Never ask a model to judge a capture. Decide with code: blank or uniform views, sizes, visible elements, text, and exit codes.
 

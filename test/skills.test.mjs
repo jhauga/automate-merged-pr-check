@@ -54,3 +54,13 @@ test('the write-check skill and the ladder have a host app check launch again a 
   assert.match(ladder, /^3\. Attach to the app's interface .* Give it `launch` too: a function of your own that closes the app as step 1 says and starts it again as step 2 says\./m);
   assert.match(ladder, /^3\. Attach to the app's interface .* give it a `log` that prints each line with the time/m);
 });
+
+test('the write-check skill, the contract, and the ladder have a host app check pin the embedded view before it captures', () => {
+  const skill = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('In a host app, pin the embedded view with the kit\'s `pinView` before each capture, and unpin it in a `finally` block.'));
+  const contract = readFileSync(path.join(codeRoot, 'prompts', 'harness-contract.md'), 'utf8');
+  assert.match(contract, /^- Keep captures stable between runs: .* A view inside a host app takes the size of its panel, which changes between runs, so pin it with the kit's `pinView\(page, \{ width, height \}\)` before each capture\.$/m);
+  const ladder = readFileSync(path.join(codeRoot, 'prompts', 'capability-ladder.md'), 'utf8');
+  assert.match(ladder, /^8\. The side panel's size belongs to the user's layout and changes between runs: .* read the view's real size and assert that the drawing surface fills it\. Then pin the view with the check kit's `pinView\(page, \{ width, height \}\)`.* clear the pin in a `finally` block by calling the function `pinView` returned\.$/m);
+  assert.match(ladder, /^10\. Every later run opens the stored conversation/m);
+});

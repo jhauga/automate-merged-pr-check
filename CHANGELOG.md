@@ -4,6 +4,21 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.2.3] - 2026-12-13
+
+### Fixed
+
+- Host app checks no longer fail their `color-sample` comparison when the
+  app's side panel is wider or narrower than it was for the baseline. The
+  embedded view took the panel's size, so a capture showed more or less of
+  the scene, and that alone moved its palette past the threshold. The check
+  kit gains `pinView`, which holds an embedded view at a fixed size and a
+  device scale factor of 1 over the DevTools Protocol until the check lets it
+  go. The capability ladder, the harness contract, and the write-check skill
+  have host app checks assert that the drawing surface fills the panel at its
+  real size, then pin the view before each capture. A `color-sample` result
+  for a capture of another size than its baseline now names both sizes. (#3)
+
 ## [1.0.0-alpha.0.2.2] - 2026-12-12
 
 ### Fixed

@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { HostAppQuitError, attachHostApp, devToolsVersion, isClosedError, profileLock, readDevToolsPort, waitForProfileRelease } from '../lib/check-kit.mjs';
+import { HostAppQuitError, attachHostApp, devToolsVersion, isClosedError, pinView, profileLock, readDevToolsPort, waitForProfileRelease } from '../lib/check-kit.mjs';
 
 const CLOSED = 'page.evaluate: Target page, context or browser has been closed';
 const URL_PREFIX = 'http://app.localhost';
@@ -416,4 +416,61 @@ test('a step that fails for another reason, or must not run twice, runs once', a
   assert.equal(calls, 1);
   await pause(10);
   assert.equal((await attached.page()).id, 'second');
+});
+
+/**
+ * A page inside a host app's side panel, `panel` wide and high, with the
+ * DevTools session Playwright opens on it. The session records what it is
+ * sent, and the page reports the size an override gives it, after `lagMs`.
+ */
+function panelPage(panel, { lagMs = 0, follows = true } = {}) {
+  const sent = [];
+  let size = { ...panel };
+  const session = {
+    detached: false,
+    send: async (method, params = {}) => {
+      sent.push({ method, params });
+      if (method === 'Emulation.setDeviceMetricsOverride' && follows) {
+        setTimeout(() => {
+          size = { width: params.width, height: params.height };
+        }, lagMs);
+      }
+      if (method === 'Emulation.clearDeviceMetricsOverride') size = { ...panel };
+      return {};
+    },
+    detach: async () => {
+      session.detached = true;
+    },
+  };
+  const page = {
+    sent,
+    session,
+    context: () => ({ newCDPSession: async (target) => (target === page ? session : null) }),
+    evaluate: async () => ({ width: size.width, height: size.height }),
+  };
+  return page;
+}
+
+test('pinView holds an embedded view at a fixed size and scale until it is unpinned', async () => {
+  const page = panelPage({ width: 1727, height: 988 }, { lagMs: 30 });
+  const unpin = await pinView(page, { width: 792, height: 988, pollMs: 5 });
+  assert.deepEqual(page.sent[0], {
+    method: 'Emulation.setDeviceMetricsOverride',
+    params: { width: 792, height: 988, deviceScaleFactor: 1, mobile: false },
+  });
+  assert.deepEqual(await page.evaluate(), { width: 792, height: 988 });
+  assert.equal(page.session.detached, false);
+  await unpin();
+  await unpin();
+  assert.deepEqual(page.sent.map((entry) => entry.method), ['Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride']);
+  assert.equal(page.session.detached, true);
+  assert.deepEqual(await page.evaluate(), { width: 1727, height: 988 });
+});
+
+test('pinView throws, and lets the view go, when the view never takes the size', async () => {
+  const page = panelPage({ width: 1727, height: 988 }, { follows: false });
+  await assert.rejects(pinView(page, { width: 792, height: 988, timeoutMs: 60, pollMs: 5 }), /^Error: The embedded view stayed 1727x988 after the check pinned it to 792x988\.$/);
+  assert.deepEqual(page.sent.map((entry) => entry.method), ['Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride']);
+  assert.equal(page.session.detached, true);
+  await assert.rejects(pinView(page, { width: 0, height: 988 }), /pinView needs a whole width and height above 0; got 0x988\./);
 });

@@ -72,7 +72,7 @@ When the check is accepted, the tool runs it once with `--capture-baseline` and 
 | Strategy | Images | Text and JSON |
 | --- | --- | --- |
 | `pixel` | Pixel by pixel. `threshold` is the share allowed to differ, with `masks` for regions that always change. | Not compared. |
-| `color-sample` | The palette, wherever its colors sit. A uniform image always fails. | Not compared. |
+| `color-sample` | The palette, wherever its colors sit. A uniform image always fails. A capture of another size than its baseline names both sizes. | Not compared. |
 | `liveness` | Each image must not be uniform. No baseline needed. | Not compared. |
 | `text` | Not compared. | Lines in any order. JSON by its fields and their types. |
 | `composite` | `color-sample` and `liveness`. | As `text`. |
@@ -117,6 +117,8 @@ A `hostApp` run needs a signed-in desktop session. Without one, the layer stops 
 A host app can replace its interface page, restart the browser behind it, or quit and start again to apply an update, even after its controls first showed. Checks attach through the kit's `attachHostApp`, which finds the live page again, connects again on a new port, waits for an app that starts again, and runs a step once more when its page closed under it. Each of these is noted in the run's result. An app that quits and does not start again ends the layer with an error that says so.
 
 A start of the app can also come up with no debugging port, as when the browser of the instance the check just closed still holds the interface's profile folder. Such a start never opens one. Checks wait with the kit's `waitForProfileRelease` until that browser has let go of the interface's profile folder before every launch, and give `attachHostApp` their own `launch` function, so the kit launches a start with no port again instead of waiting it out. Each extra launch is noted in the run's result, with what the profile folder showed. A check that prints the kit's `log` lines has each launch in the run's `run.log`.
+
+The subject's view in the app takes the size of the app's side panel, which the user can drag or widen between runs. A capture at another width shows more or less of the scene than the baseline, and that alone can move its palette past the threshold. Checks first assert that the drawing surface fills the panel at its real size, then pin the view with the kit's `pinView(page, { width, height })` to one fixed size and a scale of 1, capture, and let the view go in a `finally` block. Every run then captures the same frame as the baseline.
 
 ## Choosing the model in a host app
 
