@@ -55,6 +55,14 @@ test('the write-check skill and the ladder have a host app check launch again a 
   assert.match(ladder, /^3\. Attach to the app's interface .* give it a `log` that prints each line with the time/m);
 });
 
+test('the write-check skill and the ladder have a host app check find the embedded view by its page target through the kit', () => {
+  const skill = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('In a host app, find the embedded view a prompt opens with the kit\'s `embeddedViews` and `waitForEmbeddedView`, by its page target, never by a new profile folder.'));
+  const ladder = readFileSync(path.join(codeRoot, 'prompts', 'capability-ladder.md'), 'utf8');
+  assert.match(ladder, /^7\. Find the embedded view by its page target, never by a new profile folder\. .* `embeddedViews\(profilesRoot\)`.* `waitForEmbeddedView\(\{ chromium, profilesRoot, before, isSubject, since, connections, name, log \}\)`.* pass `allowExisting` instead of `since`\./m);
+  assert.doesNotMatch(ladder, /Find the profile folder that changed after the prompt was sent/);
+});
+
 test('the write-check skill, the contract, and the ladder have a host app check pin the embedded view before it captures', () => {
   const skill = readFileSync(path.join(TOOL_SKILLS_DIR, 'auto-check-write-check', 'SKILL.md'), 'utf8');
   assert.ok(skill.includes('In a host app, pin the embedded view with the kit\'s `pinView` before each capture, and unpin it in a `finally` block.'));

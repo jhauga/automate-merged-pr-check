@@ -4,6 +4,22 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-alpha.0.2.4] - 2026-12-15
+
+### Fixed
+
+- Host app checks no longer report that a new conversation did not open its
+  canvas when the app opens that canvas as another page in a view browser it
+  already runs, with no new profile folder. Checks found a new view only by a
+  profile folder that was not there before. The check kit gains
+  `embeddedViews`, which lists the view browsers a host app runs with their
+  page targets, and `waitForEmbeddedView`, which finds the view a prompt opens
+  by its page target: in a new browser, as a new page in a browser already
+  running, or loaded again in a page the app already had. When no view opens,
+  its error lists the view browsers and page targets from before and after the
+  prompt. The capability ladder and the write-check skill have host app checks
+  find the view through the kit. (#4)
+
 ## [1.0.0-alpha.0.2.3] - 2026-12-13
 
 ### Fixed

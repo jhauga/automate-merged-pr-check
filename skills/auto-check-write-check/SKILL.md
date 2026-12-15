@@ -19,7 +19,7 @@ Read these files at the repository root before changing a check. They are the te
 
 - `prompts/harness-contract.md`: the files, `check.config.json`, the check kit API, exit codes, `result.json`, and baseline rules.
 - `prompts/capability-ladder.md`: how to choose the approach for each kind of pull request, including the host app steps.
-- `lib/check-kit.mjs`: the kit every `run.mjs` builds on, with `attachHostApp`, which keeps a check attached to a host app's interface.
+- `lib/check-kit.mjs`: the kit every `run.mjs` builds on, with `attachHostApp`, which keeps a check attached to a host app's interface, and `waitForEmbeddedView`, which finds the view a prompt opens in it.
 - `lib/model-choice.mjs`: how the kit reads a host app's model picker (`scanMenuItems`) and chooses a model (`ctx.chooseModel`) by `models` in `check.config.json`.
 
 ## Steps
@@ -41,6 +41,7 @@ Read these files at the repository root before changing a check. They are the te
 - In a host app, choose the model with `ctx.chooseModel` over the items `scanMenuItems` reads; never match a model by an exact label.
 - In a host app, attach to its interface with the kit's `attachHostApp`, and take the page from `page()` or `step(fn)` in every step. Never keep the first page you attached to: the app can replace it, restart its browser, or quit and start again to apply an update.
 - In a host app, wait with the kit's `waitForProfileRelease` before every launch, and give `attachHostApp` your own `launch` function and a `log` that prints. A start can come up with no debugging port, as when the browser of the app just closed still holds its profile folder; the kit launches such a start again instead of waiting it out, and the run's log shows it.
+- In a host app, find the embedded view a prompt opens with the kit's `embeddedViews` and `waitForEmbeddedView`, by its page target, never by a new profile folder. The app can open a second view as another page in a view browser it already runs.
 - In a host app, pin the embedded view with the kit's `pinView` before each capture, and unpin it in a `finally` block. The side panel's size changes between runs, and a capture of another size than the baseline shows another part of the scene.
 - In a host app, delete every conversation the check creates, restore settings, and leave the app as you found it, never running with a debugging port open. Do it from a `finally` block that does not depend on the captures, so a failed, stopped, or simulated run cleans up too.
 - Throw for a machine problem, such as a missing browser or no desktop session, so the run reports an error instead of a broken subject.
